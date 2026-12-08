@@ -5,6 +5,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { purgeExpiredSessions } from "@/lib/db/sessions";
 import {
   SESSION_COOKIE,
   SESSION_MAX_AGE,
@@ -48,6 +49,8 @@ async function createSession(userId: string): Promise<void> {
   const token = await signSessionToken(userId, session.id);
   const store = await cookies();
   store.set(SESSION_COOKIE, token, sessionCookieOptions);
+  // Housekeeping only: never let it fail a login.
+  await purgeExpiredSessions().catch(() => 0);
 }
 
 async function destroyCurrentSession(): Promise<void> {

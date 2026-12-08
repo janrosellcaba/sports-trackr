@@ -7,6 +7,11 @@ import {
 } from "@/app/actions/catalog";
 import { loadHomeGlance } from "@/lib/db/home-glance";
 import { ensureSportsCatalog, seedUserCatalog } from "@/lib/seed-catalog";
+import { addDaysISO, isDateKey } from "@/lib/calculations";
+import {
+  LOG_INITIAL_LOOKBACK_DAYS,
+  LOG_OLDER_CHUNK_DAYS,
+} from "@/lib/lookback";
 import { getRequestToday, resolveRequestedDate } from "@/lib/request-today";
 import {
   findGymSessionByDate,
@@ -58,6 +63,10 @@ export type HomeDayState = {
 
 export type LogState = {
   today: string;
+  /** Inclusive lower bound of the loaded window. */
+  since: string;
+  /** True when older rows may still exist before `since`. */
+  hasOlder: boolean;
   gymSessions: GymSessionPayload[];
   sports: SportSessionPayload[];
   supplements: SupplementPayload[];
@@ -121,22 +130,76 @@ export async function getHomeDayState(
   };
 }
 
+async function logRangeHasOlder(
+  userId: string,
+  before: string,
+): Promise<boolean> {
+  const [gym, sport, supp, weight] = await Promise.all([
+    listGymSessionsForUser(userId, { until: addDaysISO(before, -1), take: 1 }),
+    listSportsForUser(userId, { until: addDaysISO(before, -1), take: 1 }),
+    listSupplementsForUser(userId, { until: addDaysISO(before, -1), take: 1 }),
+    listBodyWeightsForUser(userId, { until: addDaysISO(before, -1) }),
+  ]);
+  return (
+    gym.length > 0 ||
+    sport.length > 0 ||
+    supp.length > 0 ||
+    weight.some((row) => row.date < before)
+  );
+}
+
 export async function getLogState(): Promise<LogState> {
   const user = await requireUser();
   await seedUserCatalog(user.id);
   await ensureSportsCatalog(user.id);
   const today = await getRequestToday();
-  const [gymRows, sportsRows, supplementRows, weightRows, muscles, sportCatalog] =
+  const since = addDaysISO(today, -LOG_INITIAL_LOOKBACK_DAYS);
+  const range = { since, until: today };
+  const [gymRows, sportsRows, supplementRows, weightRows, muscles, sportCatalog, hasOlder] =
     await Promise.all([
-      listGymSessionsForUser(user.id),
-      listSportsForUser(user.id),
-      listSupplementsForUser(user.id),
-      listBodyWeightsForUser(user.id),
+      listGymSessionsForUser(user.id, range),
+      listSportsForUser(user.id, range),
+      listSupplementsForUser(user.id, range),
+      listBodyWeightsForUser(user.id, range),
       listMusclesForUser(user.id),
       listSportCatalog(user.id),
+      logRangeHasOlder(user.id, since),
     ]);
   return {
     today,
+    since,
+    hasOlder,
+    gymSessions: gymRows.map(serializeGymSession),
+    sports: sportsRows.map(serializeSport),
+    supplements: supplementRows.map(serializeSupplement),
+    bodyWeights: weightRows.map(serializeBodyWeight),
+    muscles,
+    sportCatalog,
+  };
+}
+
+/** Load the next older chunk before the current Log window. */
+export async function getLogStateOlder(before: string): Promise<LogState> {
+  const user = await requireUser();
+  if (!isDateKey(before)) throw new Error("Invalid date.");
+  const until = addDaysISO(before, -1);
+  const since = addDaysISO(until, -LOG_OLDER_CHUNK_DAYS);
+  const range = { since, until };
+  const [gymRows, sportsRows, supplementRows, weightRows, muscles, sportCatalog, hasOlder] =
+    await Promise.all([
+      listGymSessionsForUser(user.id, range),
+      listSportsForUser(user.id, range),
+      listSupplementsForUser(user.id, range),
+      listBodyWeightsForUser(user.id, range),
+      listMusclesForUser(user.id),
+      listSportCatalog(user.id),
+      logRangeHasOlder(user.id, since),
+    ]);
+  const today = await getRequestToday();
+  return {
+    today,
+    since,
+    hasOlder,
     gymSessions: gymRows.map(serializeGymSession),
     sports: sportsRows.map(serializeSport),
     supplements: supplementRows.map(serializeSupplement),

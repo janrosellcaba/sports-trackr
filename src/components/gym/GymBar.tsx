@@ -1,15 +1,29 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { deleteMuscleHit, upsertMuscleHit } from "@/app/actions/gym";
+import {
+  deleteMuscleHit,
+  updateGymNotes,
+  upsertMuscleHit,
+} from "@/app/actions/gym";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { INTENSITY_LEVELS, intensityLabel } from "@/lib/muscles";
 import {
   formatRecoveryDetail,
   formatRecoveryShort,
   recoveryAriaLabel,
+  recoveryRows,
 } from "@/lib/recovery";
-import { CARD_CLS, DANGER_BTN, GHOST_BTN, LABEL_CLS, PRIMARY_BTN, TAP_ROW, chipClass } from "@/lib/ui";
+import {
+  CARD_CLS,
+  DANGER_BTN,
+  GHOST_BTN,
+  INPUT_CLS,
+  LABEL_CLS,
+  PRIMARY_BTN,
+  TAP_ROW,
+  chipClass,
+} from "@/lib/ui";
 import type {
   GymSessionPayload,
   MuscleHitPayload,
@@ -35,10 +49,28 @@ export function GymBar({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<MusclePayload | null>(null);
+  const [notes, setNotes] = useState(session?.notes ?? "");
+  const [seenNotes, setSeenNotes] = useState(session?.notes ?? "");
+  if ((session?.notes ?? "") !== seenNotes) {
+    setSeenNotes(session?.notes ?? "");
+    setNotes(session?.notes ?? "");
+  }
   const [, startTransition] = useTransition();
   const hits = session?.hits ?? [];
   const hitByMuscleId = new Map(hits.map((hit) => [hit.muscleId, hit]));
   const recoveryByMuscleId = new Map(recovery.map((item) => [item.muscleId, item]));
+  const orderedMuscles = recoveryRows(
+    muscles,
+    recovery.map((item) => ({
+      muscleId: item.muscleId,
+      lastDate: item.lastDate,
+      lastIntensity: item.lastIntensity,
+      daysAgo: item.daysAgo,
+    })),
+  )
+    .map((row) => muscles.find((muscle) => muscle.id === row.muscleId))
+    .filter((muscle): muscle is MusclePayload => Boolean(muscle));
+  const gridMuscles = orderedMuscles.length > 0 ? orderedMuscles : muscles;
 
   function handleUndo(hit: MuscleHitPayload) {
     setError(null);
@@ -59,11 +91,11 @@ export function GymBar({
     <section className={`${showHeading ? `${CARD_CLS} p-4` : ""} space-y-3`}>
       {showHeading ? <p className={LABEL_CLS}>Gym</p> : null}
 
-      {muscles.length === 0 ? (
+      {gridMuscles.length === 0 ? (
         <p className="text-sm text-muted">Add muscles in Settings.</p>
       ) : (
         <div className="grid grid-cols-3 gap-2">
-          {muscles.map((muscle) => {
+          {gridMuscles.map((muscle) => {
             const hit = hitByMuscleId.get(muscle.id);
             const last = recoveryByMuscleId.get(muscle.id);
             return (
@@ -129,6 +161,39 @@ export function GymBar({
           ))}
         </ul>
       ) : null}
+
+      <label className="block space-y-1 border-t border-line pt-3">
+        <span className={LABEL_CLS}>Session notes</span>
+        <textarea
+          value={notes}
+          onChange={(event) => setNotes(event.target.value)}
+          rows={2}
+          maxLength={500}
+          placeholder="Optional — how it felt, cues, etc."
+          className={INPUT_CLS}
+        />
+        <button
+          type="button"
+          disabled={pendingId === "notes" || notes.trim() === (session?.notes ?? "").trim()}
+          className={`${GHOST_BTN} w-full`}
+          onClick={() => {
+            setError(null);
+            setPendingId("notes");
+            startTransition(async () => {
+              try {
+                const next = await updateGymNotes({ date, notes });
+                onChange(next);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not save notes.");
+              } finally {
+                setPendingId(null);
+              }
+            });
+          }}
+        >
+          {pendingId === "notes" ? "Saving…" : "Save notes"}
+        </button>
+      </label>
 
       {editing ? (
         <IntensitySheet

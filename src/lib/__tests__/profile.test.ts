@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { parseProfileInput, profilePromptLines } from "@/lib/profile";
+import {
+  EXPERIENCE_OPTIONS,
+  GOAL_OPTIONS,
+  SEX_OPTIONS,
+  parseProfileInput,
+  profileLabels,
+  profilePromptLines,
+} from "@/lib/profile";
 
 describe("parseProfileInput", () => {
   it("treats empty input as nothing provided", () => {
@@ -50,5 +57,22 @@ describe("profilePromptLines", () => {
     expect(lines.some((l) => l.includes("BMI 25.0"))).toBe(true);
     expect(lines.some((l) => l.includes("Left knee"))).toBe(true);
     expect(lines.some((l) => l.includes("experience"))).toBe(false);
+  });
+});
+
+describe("profileLabels", () => {
+  it("covers every option in every locale", () => {
+    for (const locale of ["en", "es", "ca"]) {
+      const labels = profileLabels(locale);
+      for (const sex of SEX_OPTIONS) expect(labels.sex[sex]).toBeTruthy();
+      for (const goal of GOAL_OPTIONS) expect(labels.goal[goal.key]).toBeTruthy();
+      for (const exp of EXPERIENCE_OPTIONS) expect(labels.experience[exp.key]).toBeTruthy();
+    }
+  });
+
+  it("translates and falls back to English", () => {
+    expect(profileLabels("es").sex.male).toBe("Hombre");
+    expect(profileLabels("ca").goal.strength).toBe("Força");
+    expect(profileLabels("xx").goal.strength).toBe("Strength");
   });
 });

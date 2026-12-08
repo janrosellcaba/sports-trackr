@@ -1,7 +1,7 @@
 "use server";
 
 import { requireUser } from "@/app/actions/auth";
-import { isAdminUser } from "@/lib/auth-logic";
+import { confirmsUsername, isAdminUser } from "@/lib/auth-logic";
 import { prisma } from "@/lib/prisma";
 import { deleteUserRecord } from "@/lib/db/user";
 import { revalidateApp } from "@/lib/revalidate";
@@ -21,7 +21,7 @@ export type AdminUserRow = {
 
 async function requireAdmin() {
   const user = await requireUser();
-  if (!isAdminUser(user.username)) {
+  if (!isAdminUser(user.username, user.role)) {
     throw new Error("Admin only.");
   }
   return user;
@@ -77,6 +77,7 @@ export async function listAdminUsers(): Promise<AdminUserRow[]> {
 
 export async function deleteUserAsAdmin(
   userId: string,
+  confirmUsername: string,
 ): Promise<{ error?: string }> {
   const admin = await requireAdmin();
   if (userId === admin.id) {
@@ -84,9 +85,12 @@ export async function deleteUserAsAdmin(
   }
   const existing = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true },
+    select: { id: true, username: true },
   });
   if (!existing) return { error: "User not found." };
+  if (!confirmsUsername(existing.username, confirmUsername)) {
+    return { error: "Type the username to confirm." };
+  }
   await deleteUserRecord(userId);
   revalidateApp();
   return {};

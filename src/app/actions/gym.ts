@@ -116,6 +116,45 @@ export async function deleteGymSession(sessionId: string): Promise<void> {
   revalidateApp();
 }
 
+export async function updateGymNotes(input: {
+  date?: string;
+  notes: string;
+}): Promise<GymSessionPayload | null> {
+  const user = await requireUser();
+  const date = input.date ?? (await getRequestToday());
+  if (!isDateKey(date)) throw new Error("Invalid date.");
+  const notes = input.notes.trim();
+  if (notes.length > 500) throw new Error("Notes must be 500 characters or fewer.");
+
+  const existing = await findGymSessionByDate(user.id, date);
+  if (!existing && !notes) return null;
+
+  if (!notes) {
+    if (!existing) return null;
+    if (existing.hits.length === 0) {
+      await prisma.gymSession.delete({ where: { id: existing.id } });
+      revalidateApp();
+      return null;
+    }
+    const next = await prisma.gymSession.update({
+      where: { id: existing.id },
+      data: { notes: null },
+      include: sessionInclude,
+    });
+    revalidateApp();
+    return serializeGymSession(next);
+  }
+
+  const session = await getOrCreateSession(user.id, date);
+  const next = await prisma.gymSession.update({
+    where: { id: session.id },
+    data: { notes },
+    include: sessionInclude,
+  });
+  revalidateApp();
+  return serializeGymSession(next);
+}
+
 export async function getRecentGymSessions(
   excludeDate: string,
 ): Promise<GymSessionPayload[]> {

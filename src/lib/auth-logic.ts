@@ -20,8 +20,24 @@ export function isValidInviteCode(
   return mismatch === 0;
 }
 
-export function isAdminUser(username: string): boolean {
-  return normalizeUsername(username) === "jan";
+/** Comma-separated usernames; defaults to jan when unset. */
+export function adminUsernamesFromEnv(
+  raw: string | undefined = process.env.ADMIN_USERNAMES,
+): string[] {
+  const list = (raw ?? "jan")
+    .split(",")
+    .map((item) => normalizeUsername(item))
+    .filter(Boolean);
+  return list.length > 0 ? list : ["jan"];
+}
+
+export function isAdminUser(
+  username: string,
+  role?: string | null,
+  allowlist: string[] = adminUsernamesFromEnv(),
+): boolean {
+  if (role && role.trim().toUpperCase() === "ADMIN") return true;
+  return allowlist.includes(normalizeUsername(username));
 }
 
 export function confirmsUsername(

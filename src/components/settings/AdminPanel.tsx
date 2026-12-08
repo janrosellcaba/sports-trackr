@@ -9,6 +9,7 @@ import {
 } from "@/app/actions/admin";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/calculations";
+import { confirmsUsername } from "@/lib/auth-logic";
 import { DANGER_BTN, INPUT_CLS, LABEL_CLS } from "@/lib/ui";
 
 function formatDay(value: string | null): string {
@@ -28,6 +29,7 @@ export function AdminPanel({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [pendingDelete, setPendingDelete] = useState<AdminUserRow | null>(null);
+  const [confirmName, setConfirmName] = useState("");
   const [loaded, setLoaded] = useState(false);
 
   const filtered = useMemo(() => {
@@ -51,6 +53,7 @@ export function AdminPanel({
   function close() {
     setOpen(false);
     setPendingDelete(null);
+    setConfirmName("");
     setQuery("");
     setError(null);
   }
@@ -98,8 +101,19 @@ export function AdminPanel({
               <p className="text-sm text-muted">
                 Permanently delete{" "}
                 <span className="font-semibold text-ink">{pendingDelete.username}</span>{" "}
-                and every gym, sport, and supplement log.
+                and every gym, sport, and supplement log. Type the username to
+                confirm.
               </p>
+              <label className="block">
+                <span className="sr-only">Type username to confirm</span>
+                <input
+                  value={confirmName}
+                  onChange={(event) => setConfirmName(event.target.value)}
+                  placeholder={pendingDelete.username}
+                  className={INPUT_CLS}
+                  autoComplete="off"
+                />
+              </label>
               {error ? (
                 <p role="alert" className="text-sm font-medium text-danger">
                   {error}
@@ -107,18 +121,22 @@ export function AdminPanel({
               ) : null}
               <button
                 type="button"
-                disabled={pending}
+                disabled={
+                  pending ||
+                  !confirmsUsername(pendingDelete.username, confirmName)
+                }
                 className="w-full rounded-2xl border-2 border-danger/30 bg-danger-soft py-4 text-lg font-bold text-danger transition-all duration-150 hover:brightness-110 disabled:opacity-60"
                 onClick={() => {
                   const target = pendingDelete;
                   startTransition(async () => {
-                    const result = await deleteUserAsAdmin(target.id);
+                    const result = await deleteUserAsAdmin(target.id, confirmName);
                     if (result.error) {
                       setError(result.error);
                       return;
                     }
                     setRows((current) => current.filter((row) => row.id !== target.id));
                     setPendingDelete(null);
+                    setConfirmName("");
                     setError(null);
                   });
                 }}
@@ -131,6 +149,7 @@ export function AdminPanel({
                 className="min-h-11 w-full rounded-xl py-2 text-sm font-bold text-muted transition-all duration-150 hover:bg-chip hover:text-ink"
                 onClick={() => {
                   setPendingDelete(null);
+                  setConfirmName("");
                   setError(null);
                 }}
               >
@@ -205,10 +224,11 @@ export function AdminPanel({
                             type="button"
                             disabled={pending}
                             className={DANGER_BTN}
-                            onClick={() => {
-                              setError(null);
-                              setPendingDelete(row);
-                            }}
+                          onClick={() => {
+                            setError(null);
+                            setConfirmName("");
+                            setPendingDelete(row);
+                          }}
                           >
                             Delete
                           </button>

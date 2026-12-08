@@ -52,6 +52,17 @@ function emitCommentedSnapshot(
     field(1, "When this copy was made (UTC date)", "generatedAt", generatedAt, true),
     field(1, "Language you must reply in", "language", replyLanguage, true),
     field(1, "Human label for the selected window", "period", payload.period, true),
+    ...(payload.profile
+      ? [
+          field(
+            1,
+            "What the athlete shared about themselves. Only these lines are known; do not guess the rest.",
+            "profile",
+            payload.profile,
+            true,
+          ),
+        ]
+      : []),
     objectField(
       1,
       "Display units. Use these instead of inventing kg/lb or km/mi.",
@@ -174,7 +185,7 @@ export function buildAnalyticsAiBrief(
   payload: TrainerPayload,
   opts?: { generatedAt?: string; language?: string },
 ): string {
-  const replyLanguage = opts?.language ?? REPLY_LANGUAGE;
+  const replyLanguage = opts?.language ?? payload.language ?? REPLY_LANGUAGE;
   const generatedAt = opts?.generatedAt ?? new Date().toISOString().slice(0, 10);
   return [
     "You are a precise, blunt, practical strength-and-conditioning coach. You have read hundreds of training logs. You notice junk volume, missing recovery, streak theater, and PRs that do not match weekly work.",

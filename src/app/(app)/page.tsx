@@ -10,7 +10,7 @@ export default async function HomePage({
 }: {
   searchParams: Promise<{ date?: string }>;
 }) {
-  await requireUser();
+  const user = await requireUser();
   const params = await searchParams;
   const state = await getHomeDayState(params.date);
 
@@ -29,6 +29,7 @@ export default async function HomePage({
       sportCatalog={state.sportCatalog}
       shape={state.shape}
       week={state.week}
+      locale={user.locale}
     />
   );
 }

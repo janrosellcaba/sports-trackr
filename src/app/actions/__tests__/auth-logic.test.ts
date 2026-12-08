@@ -53,10 +53,12 @@ describe("validatePassword", () => {
 });
 
 describe("isAdminUser", () => {
-  it("treats only username jan as admin", () => {
-    expect(isAdminUser("jan")).toBe(true);
-    expect(isAdminUser(" JAN ")).toBe(true);
-    expect(isAdminUser("test")).toBe(false);
+  it("treats allowlisted usernames and ADMIN role as admin", () => {
+    expect(isAdminUser("jan", "USER", ["jan"])).toBe(true);
+    expect(isAdminUser(" JAN ", "USER", ["jan"])).toBe(true);
+    expect(isAdminUser("test", "USER", ["jan"])).toBe(false);
+    expect(isAdminUser("test", "ADMIN", ["jan"])).toBe(true);
+    expect(isAdminUser("alex", "USER", ["alex", "jan"])).toBe(true);
   });
 });
 

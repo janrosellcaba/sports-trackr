@@ -84,7 +84,7 @@ export function LanguageSwitcher({
         <div className="min-w-0 flex-1">
           <p className={LABEL_CLS}>Language</p>
           <p className="mt-1 text-sm text-muted">
-            Tour copy and new starter names use this.
+            Tour copy, dates, and the names of new starter muscles, sports, and exercises use this. Names you already have stay as they are.
           </p>
         </div>
       </div>

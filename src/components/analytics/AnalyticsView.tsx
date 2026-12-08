@@ -13,8 +13,12 @@ import { WeekGrid } from "@/components/analytics/WeekGrid";
 import { MonthNavigator } from "@/components/analytics/MonthNavigator";
 import { NoticeToast, type Notice } from "@/components/ui/NoticeToast";
 import { useUnits } from "@/components/units/UnitsProvider";
+import { ANALYTICS_ALL_CHART_DAYS } from "@/lib/analytics";
 import { buildAnalyticsAiBrief } from "@/lib/analyticsAiBrief";
 import { copyText } from "@/lib/clipboard";
+import { getTodayLocalDateISO } from "@/lib/calculations";
+import { replyLanguageName } from "@/lib/locale";
+import { EMPTY_PROFILE, profilePromptLines, type Profile } from "@/lib/profile";
 import { trainerPayload } from "@/lib/trainerPayload";
 import { PAGE_TITLE, SEGMENT_TRACK, blurOnPointerUp, segmentItemClass } from "@/lib/ui";
 import type { MuscleRecoveryRow } from "@/lib/recovery";
@@ -64,6 +68,9 @@ export function AnalyticsView({
   period,
   month = null,
   months = [],
+  locale = "en",
+  profile = EMPTY_PROFILE,
+  today,
 }: {
   summary: AnalyticsSummary;
   exercises: NotebookExercise[];
@@ -71,10 +78,22 @@ export function AnalyticsView({
   period: AnalyticsPeriod;
   month?: string | null;
   months?: { key: string; label: string }[];
+  locale?: string;
+  profile?: Profile;
+  today?: string;
 }) {
   const { massUnit, distanceUnit } = useUnits();
   const [notice, setNotice] = useState<Notice | null>(null);
-  const payload = trainerPayload(summary, exercises, massUnit, distanceUnit);
+  const language = replyLanguageName(locale);
+  const latestWeightKg = summary.weights.at(-1)?.weightKg ?? null;
+  const payload = trainerPayload(summary, exercises, massUnit, distanceUnit, {
+    language,
+    profileLines: profilePromptLines(
+      profile,
+      today ?? getTodayLocalDateISO(),
+      latestWeightKg,
+    ),
+  });
   const dismissNotice = useCallback(() => setNotice(null), []);
 
   function flash(text: string) {
@@ -92,7 +111,7 @@ export function AnalyticsView({
 
   async function handleCopyAi() {
     try {
-      await copyText(buildAnalyticsAiBrief(payload));
+      await copyText(buildAnalyticsAiBrief(payload, { language }));
       flash("AI brief copied — paste it into a chat.");
     } catch {
       flash("Could not copy");
@@ -145,6 +164,11 @@ export function AnalyticsView({
           })}
         </div>
         {month ? <MonthNavigator month={month} months={months} /> : null}
+        {!month && period === 0 ? (
+          <p className="text-xs text-muted">
+            Charts use the last {ANALYTICS_ALL_CHART_DAYS} days.
+          </p>
+        ) : null}
       </div>
 
       <div className="space-y-6">

@@ -158,6 +158,9 @@ export function SupplementFormSheet({
   onSave: (intake: SupplementPayload) => void;
 }) {
   const [logDate, setLogDate] = useState(initial?.date ?? date);
+  const [customName, setCustomName] = useState(
+    kind.id === "custom" ? (initial?.name ?? "") : "",
+  );
   const [amount, setAmount] = useState(
     initial ? amountFromDose(kind.id, initial.dose) : "",
   );
@@ -171,10 +174,22 @@ export function SupplementFormSheet({
     >
       {!lockDate ? <DateField value={logDate} onChange={setLogDate} /> : null}
 
+      {kind.id === "custom" ? (
+        <label className="mb-4 block">
+          <span className="mb-1 block text-sm font-semibold text-ink">Name</span>
+          <input
+            value={customName}
+            onChange={(event) => setCustomName(event.target.value)}
+            placeholder="Magnesium"
+            className={INPUT_CLS}
+          />
+        </label>
+      ) : null}
+
       {kind.amountKind === "grams" ? (
         <label className="mb-4 block">
           <span className="mb-1 block text-sm font-semibold text-ink">
-            Protein (g)
+            Amount (g)
           </span>
           <input
             inputMode="decimal"
@@ -219,6 +234,18 @@ export function SupplementFormSheet({
         </div>
       ) : null}
 
+      {kind.amountKind === "text" ? (
+        <label className="mb-4 block">
+          <span className="mb-1 block text-sm font-semibold text-ink">Dose</span>
+          <input
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            placeholder={kind.placeholder}
+            className={INPUT_CLS}
+          />
+        </label>
+      ) : null}
+
       {error ? (
         <p role="alert" className="mb-3 text-sm font-medium text-danger">
           {error}
@@ -236,6 +263,7 @@ export function SupplementFormSheet({
                 type: kind.id,
                 amount,
                 date: logDate,
+                customName: kind.id === "custom" ? customName : undefined,
               };
               const logged = initial
                 ? await updateSupplement({ id: initial.id, ...payload })

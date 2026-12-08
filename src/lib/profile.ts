@@ -1,3 +1,5 @@
+import { parseAppLocale, type AppLocale } from "@/lib/locale";
+
 export const SEX_OPTIONS = ["male", "female", "other"] as const;
 export type Sex = (typeof SEX_OPTIONS)[number];
 
@@ -18,6 +20,65 @@ export const EXPERIENCE_OPTIONS = [
 export type Experience = (typeof EXPERIENCE_OPTIONS)[number]["key"];
 
 export const MAX_NOTES_LENGTH = 500;
+
+export type ProfileLabels = {
+  sex: Record<Sex, string>;
+  goal: Record<Goal, string>;
+  experience: Record<Experience, string>;
+};
+
+const PROFILE_LABELS: Record<AppLocale, ProfileLabels> = {
+  en: {
+    sex: { male: "Male", female: "Female", other: "Other" },
+    goal: {
+      general: "General fitness",
+      strength: "Strength",
+      muscle: "Build muscle",
+      "fat-loss": "Lose fat",
+      endurance: "Endurance",
+    },
+    experience: {
+      beginner: "Beginner (< 1 year)",
+      intermediate: "Intermediate (1–3 years)",
+      advanced: "Advanced (3+ years)",
+    },
+  },
+  es: {
+    sex: { male: "Hombre", female: "Mujer", other: "Otro" },
+    goal: {
+      general: "Forma general",
+      strength: "Fuerza",
+      muscle: "Ganar músculo",
+      "fat-loss": "Perder grasa",
+      endurance: "Resistencia",
+    },
+    experience: {
+      beginner: "Principiante (< 1 año)",
+      intermediate: "Intermedio (1–3 años)",
+      advanced: "Avanzado (3+ años)",
+    },
+  },
+  ca: {
+    sex: { male: "Home", female: "Dona", other: "Altre" },
+    goal: {
+      general: "Forma general",
+      strength: "Força",
+      muscle: "Guanyar múscul",
+      "fat-loss": "Perdre greix",
+      endurance: "Resistència",
+    },
+    experience: {
+      beginner: "Principiant (< 1 any)",
+      intermediate: "Intermedi (1–3 anys)",
+      advanced: "Avançat (3+ anys)",
+    },
+  },
+};
+
+/** Display labels for the profile chips. Stored keys never change. */
+export function profileLabels(locale: unknown = "en"): ProfileLabels {
+  return PROFILE_LABELS[parseAppLocale(locale)];
+}
 
 /** Everything is optional: null means "not provided". */
 export type Profile = {

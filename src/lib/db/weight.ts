@@ -19,9 +19,19 @@ export function findBodyWeightForDate(userId: string, date: string) {
   });
 }
 
-export function listBodyWeightsForUser(userId: string) {
+export function listBodyWeightsForUser(
+  userId: string,
+  opts?: { since?: string; until?: string },
+) {
+  const dateFilter =
+    opts?.since || opts?.until
+      ? {
+          ...(opts.since ? { gte: opts.since } : {}),
+          ...(opts.until ? { lte: opts.until } : {}),
+        }
+      : undefined;
   return prisma.bodyWeight.findMany({
-    where: { userId },
+    where: { userId, ...(dateFilter ? { date: dateFilter } : {}) },
     orderBy: { date: "desc" },
   });
 }

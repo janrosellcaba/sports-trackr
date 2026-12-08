@@ -4,14 +4,25 @@ import { shapeReadout } from "@/lib/shape";
 import { kmToDisplay, kgToDisplay, trimNumber, type DistanceUnit, type MassUnit } from "@/lib/units";
 import type { AnalyticsSummary, NotebookExercise } from "@/types/trackr";
 
+export type TrainerPayloadOptions = {
+  /** Reply language for the AI brief (e.g. "Spanish"). */
+  language?: string;
+  /** Lines from profilePromptLines(); omitted from the payload when empty. */
+  profileLines?: string[];
+};
+
 export function trainerPayload(
   summary: AnalyticsSummary,
   exercises: NotebookExercise[],
   massUnit: MassUnit,
   distanceUnit: DistanceUnit,
+  opts: TrainerPayloadOptions = {},
 ) {
+  const profileLines = opts.profileLines?.filter((line) => line.trim()) ?? [];
   return {
     period: summary.periodLabel,
+    ...(opts.language ? { language: opts.language } : {}),
+    ...(profileLines.length > 0 ? { profile: profileLines } : {}),
     units: { mass: massUnit, distance: distanceUnit },
     legend: {
       gymLoad: "Sum of muscle intensities (1–5) that day",

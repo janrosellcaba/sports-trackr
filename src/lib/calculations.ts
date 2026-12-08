@@ -1,4 +1,5 @@
 import { TODAY_COOKIE } from "@/lib/constants";
+import { monthLong, monthShort, weekdayShort } from "@/lib/dates-i18n";
 
 export function getTodayLocalDateISO(d = new Date()): string {
   const y = d.getFullYear();
@@ -47,50 +48,22 @@ export function addDaysISO(iso: string, days: number): string {
   return getTodayLocalDateISO(date);
 }
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-] as const;
-
-const MONTHS_LONG = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-] as const;
-
-export function formatDisplayDate(iso: string): string {
+export function formatDisplayDate(iso: string, locale: unknown = "en"): string {
   const date = parseISODate(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return `${WEEKDAYS[date.getDay()]}, ${MONTHS[date.getMonth()]} ${date.getDate()}`;
+  return `${weekdayShort(date.getDay(), locale)}, ${monthShort(date.getMonth(), locale)} ${date.getDate()}`;
 }
 
-export function formatMonthYear(iso: string): string {
+export function formatMonthYear(iso: string, locale: unknown = "en"): string {
   const date = parseISODate(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return `${MONTHS_LONG[date.getMonth()]} ${date.getFullYear()}`;
+  return `${monthLong(date.getMonth(), locale)} ${date.getFullYear()}`;
 }
 
-export function dateHeadingParts(iso: string): {
+export function dateHeadingParts(
+  iso: string,
+  locale: unknown = "en",
+): {
   day: string;
   weekday: string;
 } {
@@ -100,22 +73,25 @@ export function dateHeadingParts(iso: string): {
   }
   return {
     day: String(date.getDate()),
-    weekday: WEEKDAYS[date.getDay()],
+    weekday: weekdayShort(date.getDay(), locale),
   };
 }
 
-export function formatChartDate(iso: string): string {
+export function formatChartDate(iso: string, locale: unknown = "en"): string {
   const date = parseISODate(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return `${MONTHS[date.getMonth()]} ${date.getDate()}`;
+  return `${monthShort(date.getMonth(), locale)} ${date.getDate()}`;
 }
 
-export function formatDisplayDateTime(iso: string): string {
+export function formatDisplayDateTime(
+  iso: string,
+  locale: unknown = "en",
+): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   const hours = String(date.getHours()).padStart(2, "0");
   const minutes = String(date.getMinutes()).padStart(2, "0");
-  return `${formatDisplayDate(getTodayLocalDateISO(date))} · ${hours}:${minutes}`;
+  return `${formatDisplayDate(getTodayLocalDateISO(date), locale)} · ${hours}:${minutes}`;
 }
 
 export function readTodayCookie(value: string | undefined | null): string | null {

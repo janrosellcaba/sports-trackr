@@ -23,5 +23,26 @@ fi
 dest="/home/jan/sports-trackr/backups/trackr-$(date +%Y%m%d-%H%M%S).db"
 sqlite3 "$db" ".backup '$dest'"
 echo "Backed up $db to $dest"
+
+# A backup you cannot open is not a backup. Keep the bad file for inspection.
+check="$(sqlite3 "$dest" "PRAGMA integrity_check;")"
+if [ "$check" != "ok" ]; then
+  echo "❌ Integrity check failed for $dest:" >&2
+  echo "$check" >&2
+  mv "$dest" "$dest.corrupt"
+  exit 1
+fi
+echo "Integrity check: ok"
+
 find /home/jan/sports-trackr/backups -name 'trackr-*.db' -type f -mtime +30 -delete
+
+# Optional off-box copy, e.g. BACKUP_REMOTE="user@host:/srv/backups/trackr/"
+if [ -n "${BACKUP_REMOTE:-}" ]; then
+  if ! command -v rsync >/dev/null 2>&1; then
+    echo "❌ BACKUP_REMOTE is set but rsync is not installed." >&2
+    exit 1
+  fi
+  rsync -az "$dest" "$BACKUP_REMOTE"
+  echo "Copied $dest to $BACKUP_REMOTE"
+fi
 

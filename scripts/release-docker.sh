@@ -10,6 +10,9 @@ IMAGE="${IMAGE:-ghcr.io/janrosellcaba/sports-trackr}"
 TAG="${TAG:-latest}"
 GIT_SHA="$(git rev-parse --short HEAD)"
 
+echo "==> Running tests (the release stops if any fail)"
+npm test
+
 echo "==> Building ${IMAGE}:${TAG} (also tagging :${GIT_SHA})"
 docker build \
   --platform linux/amd64 \

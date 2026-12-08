@@ -17,6 +17,7 @@ export async function logSupplement(input: {
   type: string;
   amount: string;
   date?: string;
+  customName?: string;
 }): Promise<SupplementPayload> {
   const user = await requireUser();
   const date = input.date ?? (await getRequestToday());
@@ -24,6 +25,7 @@ export async function logSupplement(input: {
     type: input.type,
     amount: input.amount,
     date,
+    customName: input.customName,
   });
 
   const intake = await prisma.supplementIntake.create({
@@ -60,6 +62,7 @@ export async function updateSupplement(input: {
   type: string;
   amount: string;
   date?: string;
+  customName?: string;
 }): Promise<SupplementPayload> {
   const user = await requireUser();
   const date = input.date ?? (await getRequestToday());
@@ -67,6 +70,7 @@ export async function updateSupplement(input: {
     type: input.type,
     amount: input.amount,
     date,
+    customName: input.customName,
   });
 
   const existing = await prisma.supplementIntake.findFirst({

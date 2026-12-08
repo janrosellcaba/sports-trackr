@@ -10,12 +10,15 @@ export default async function LogPage() {
   return (
     <LogView
       today={state.today}
+      since={state.since}
+      hasOlder={state.hasOlder}
       gymSessions={state.gymSessions}
       sports={state.sports}
       supplements={state.supplements}
       bodyWeights={state.bodyWeights}
       muscles={state.muscles}
       sportCatalog={state.sportCatalog}
+      locale={user.locale}
       profile={{
         heightCm: user.heightCm,
         sex: user.sex,

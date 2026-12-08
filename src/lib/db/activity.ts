@@ -58,11 +58,21 @@ export async function listSportCatalog(userId: string): Promise<SportCatalogPayl
   }));
 }
 
-export function listSportsForUser(userId: string, take?: number) {
+export function listSportsForUser(
+  userId: string,
+  opts?: { take?: number; since?: string; until?: string },
+) {
+  const dateFilter =
+    opts?.since || opts?.until
+      ? {
+          ...(opts.since ? { gte: opts.since } : {}),
+          ...(opts.until ? { lte: opts.until } : {}),
+        }
+      : undefined;
   return prisma.sportSession.findMany({
-    where: { userId },
+    where: { userId, ...(dateFilter ? { date: dateFilter } : {}) },
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-    ...(take ? { take } : {}),
+    ...(opts?.take ? { take: opts.take } : {}),
   });
 }
 
@@ -73,11 +83,21 @@ export function listSportsForDate(userId: string, date: string) {
   });
 }
 
-export function listSupplementsForUser(userId: string, take?: number) {
+export function listSupplementsForUser(
+  userId: string,
+  opts?: { take?: number; since?: string; until?: string },
+) {
+  const dateFilter =
+    opts?.since || opts?.until
+      ? {
+          ...(opts.since ? { gte: opts.since } : {}),
+          ...(opts.until ? { lte: opts.until } : {}),
+        }
+      : undefined;
   return prisma.supplementIntake.findMany({
-    where: { userId },
+    where: { userId, ...(dateFilter ? { date: dateFilter } : {}) },
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-    ...(take ? { take } : {}),
+    ...(opts?.take ? { take: opts.take } : {}),
   });
 }
 

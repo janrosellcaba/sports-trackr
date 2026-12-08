@@ -4,7 +4,7 @@ import { requireUser } from "@/app/actions/auth";
 import { parseAppLocale } from "@/lib/locale";
 import { prisma } from "@/lib/prisma";
 import { revalidateApp } from "@/lib/revalidate";
-import { seedStarterCatalog } from "@/lib/seed-catalog";
+import { relabelStarterCatalog, seedStarterCatalog } from "@/lib/seed-catalog";
 
 export async function saveOnboardingLocale(locale: string): Promise<{ locale: string }> {
   const user = await requireUser();
@@ -14,6 +14,8 @@ export async function saveOnboardingLocale(locale: string): Promise<{ locale: st
     data: { locale: lang },
   });
   await seedStarterCatalog(user.id, lang);
+  // Already-seeded catalogs keep custom rows; starter keys get new locale names.
+  await relabelStarterCatalog(user.id, lang);
   revalidateApp();
   return { locale: lang };
 }

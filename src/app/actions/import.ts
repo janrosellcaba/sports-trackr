@@ -36,29 +36,125 @@ export type ImportSummary = {
   snapshotsUpserted: number;
 };
 
-export async function importMyData(
+function parseImportRaw(
   raw: string,
-): Promise<{ error: string } | { summary: ImportSummary }> {
-  const user = await requireUser();
+): { error: string } | { data: NormalizedImport } {
   if (raw.length > MAX_IMPORT_CHARS) {
     return { error: "Import file is too large." };
   }
-
   let parsedJson: unknown;
   try {
     parsedJson = JSON.parse(raw);
   } catch {
     return { error: "That file is not valid JSON." };
   }
-
   const parsed = parseTrackrImport(parsedJson);
   if (!parsed.ok) return { error: parsed.error };
+  return { data: parsed.data };
+}
+
+export async function previewImportMyData(
+  raw: string,
+): Promise<{ error: string } | { summary: ImportSummary }> {
+  const user = await requireUser();
+  const parsed = parseImportRaw(raw);
+  if ("error" in parsed) return parsed;
+  return { summary: await previewImport(user.id, parsed.data) };
+}
+
+export async function importMyData(
+  raw: string,
+): Promise<{ error: string } | { summary: ImportSummary }> {
+  const user = await requireUser();
+  const parsed = parseImportRaw(raw);
+  if ("error" in parsed) return parsed;
 
   const summary = await prisma.$transaction((tx) =>
     applyImport(tx, user.id, parsed.data),
   );
   revalidateApp();
   return { summary };
+}
+
+async function previewImport(
+  userId: string,
+  data: NormalizedImport,
+): Promise<ImportSummary> {
+  const summary: ImportSummary = {
+    musclesCreated: 0,
+    gymDaysMerged: 0,
+    hitsUpserted: 0,
+    sportsAdded: 0,
+    sportsSkipped: 0,
+    supplementsAdded: 0,
+    supplementsSkipped: 0,
+    weightsUpserted: 0,
+    exercisesUpserted: 0,
+    snapshotsUpserted: 0,
+  };
+
+  const existingMuscles = await prisma.muscle.findMany({
+    where: { userId },
+    select: { nameKey: true },
+  });
+  const muscleKeys = new Set(existingMuscles.map((row) => row.nameKey));
+  for (const muscle of data.muscles) {
+    if (!muscleKeys.has(nameKey(muscle.name))) {
+      summary.musclesCreated += 1;
+      muscleKeys.add(nameKey(muscle.name));
+    }
+  }
+  for (const session of data.gymSessions) {
+    summary.gymDaysMerged += 1;
+    summary.hitsUpserted += session.hits.length;
+    for (const hit of session.hits) {
+      const key = nameKey(hit.muscleName);
+      if (!muscleKeys.has(key)) {
+        summary.musclesCreated += 1;
+        muscleKeys.add(key);
+      }
+    }
+  }
+
+  const existingSports = await prisma.sportSession.findMany({
+    where: { userId },
+    select: {
+      date: true,
+      type: true,
+      durationMinutes: true,
+      distanceKm: true,
+      distanceMeters: true,
+      pace: true,
+      effort: true,
+      notes: true,
+    },
+  });
+  const sportKeys = new Set(existingSports.map(sportIdentity));
+  for (const sport of data.sports) {
+    if (sportKeys.has(sportIdentity(sport))) summary.sportsSkipped += 1;
+    else summary.sportsAdded += 1;
+  }
+
+  const existingSupplements = await prisma.supplementIntake.findMany({
+    where: { userId },
+    select: { name: true, dose: true, date: true },
+  });
+  const supplementKeys = new Set(existingSupplements.map(supplementIdentity));
+  for (const item of data.supplements) {
+    if (supplementKeys.has(supplementIdentity(item))) {
+      summary.supplementsSkipped += 1;
+    } else {
+      summary.supplementsAdded += 1;
+    }
+  }
+
+  summary.weightsUpserted = data.bodyWeights.length;
+  summary.exercisesUpserted = data.exercises.length;
+  summary.snapshotsUpserted = data.exercises.reduce(
+    (total, item) => total + item.snapshots.length,
+    0,
+  );
+  return summary;
 }
 
 async function applyImport(

@@ -20,7 +20,11 @@ import {
 import { logout } from "@/app/actions/auth";
 import { deleteAccount, type AccountSession } from "@/app/actions/account";
 import { exportMyData } from "@/app/actions/analytics";
-import { importMyData, type ImportSummary } from "@/app/actions/import";
+import {
+  importMyData,
+  previewImportMyData,
+  type ImportSummary,
+} from "@/app/actions/import";
 import { AppearanceView } from "@/components/settings/AppearanceView";
 import { AccountSecurity } from "@/components/settings/AccountSecurity";
 import { AdminPanel } from "@/components/settings/AdminPanel";
@@ -164,6 +168,7 @@ export function SettingsView({
         {section === "profile" ? (
           <SectionIntro title="Profile">
             <ProfileView
+              locale={user.locale}
               profile={{
                 heightCm: user.heightCm,
                 sex: user.sex,
@@ -238,7 +243,7 @@ export function SettingsView({
 
       <SettingsGroup label="Session">
         <TourReplay locale={user.locale} bordered={false} />
-        {isAdminUser(user.username) ? (
+        {isAdminUser(user.username, user.role) ? (
           <AdminPanel currentUserId={user.id} asRow />
         ) : null}
         <LogoutButton bordered />
@@ -439,45 +444,83 @@ function ExportSection() {
   );
 }
 
+function describeImport(summary: ImportSummary): string[] {
+  return [
+    summary.gymDaysMerged ? `${summary.gymDaysMerged} gym days` : null,
+    summary.hitsUpserted ? `${summary.hitsUpserted} muscle hits` : null,
+    summary.sportsAdded ? `${summary.sportsAdded} new sports sessions` : null,
+    summary.supplementsAdded ? `${summary.supplementsAdded} new supplement logs` : null,
+    summary.weightsUpserted ? `${summary.weightsUpserted} weigh-ins` : null,
+    summary.exercisesUpserted ? `${summary.exercisesUpserted} exercises` : null,
+    summary.musclesCreated ? `${summary.musclesCreated} new muscles` : null,
+  ].filter((part): part is string => part != null);
+}
+
+function describeSkipped(summary: ImportSummary): string | null {
+  const parts = [
+    summary.sportsSkipped ? `${summary.sportsSkipped} sports sessions` : null,
+    summary.supplementsSkipped ? `${summary.supplementsSkipped} supplement logs` : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? `Already here, skipped: ${parts.join(", ")}.` : null;
+}
+
+type ImportPreview = { raw: string; fileName: string; summary: ImportSummary };
+
 function ImportSection() {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  function summarize(summary: ImportSummary): string {
-    const parts = [
-      summary.gymDaysMerged ? `${summary.gymDaysMerged} gym days` : null,
-      summary.hitsUpserted ? `${summary.hitsUpserted} muscle hits` : null,
-      summary.sportsAdded ? `${summary.sportsAdded} sports` : null,
-      summary.supplementsAdded ? `${summary.supplementsAdded} supplement logs` : null,
-      summary.weightsUpserted ? `${summary.weightsUpserted} weigh-ins` : null,
-      summary.exercisesUpserted ? `${summary.exercisesUpserted} exercises` : null,
-      summary.musclesCreated ? `${summary.musclesCreated} new muscles` : null,
-    ].filter(Boolean);
-    if (parts.length === 0) return "Nothing new to merge.";
-    return `Imported ${parts.join(", ")}.`;
-  }
 
   function handleFile(file: File | undefined) {
     if (!file) return;
     setError(null);
     setMessage(null);
+    setPreview(null);
     startTransition(async () => {
       try {
-        const text = await file.text();
-        const result = await importMyData(text);
+        const raw = await file.text();
+        const result = await previewImportMyData(raw);
         if ("error" in result) {
           setError(result.error);
           return;
         }
-        setMessage(summarize(result.summary));
+        setPreview({ raw, fileName: file.name, summary: result.summary });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not read that file.");
+      }
+    });
+  }
+
+  function handleConfirm() {
+    if (!preview) return;
+    const { raw } = preview;
+    setError(null);
+    setMessage(null);
+    startTransition(async () => {
+      try {
+        const result = await importMyData(raw);
+        if ("error" in result) {
+          setError(result.error);
+          return;
+        }
+        const parts = describeImport(result.summary);
+        setMessage(
+          parts.length === 0
+            ? "Nothing new to merge."
+            : `Imported ${parts.join(", ")}.`,
+        );
+        setPreview(null);
         router.refresh();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Import failed.");
       }
     });
   }
+
+  const previewParts = preview ? describeImport(preview.summary) : [];
+  const skipped = preview ? describeSkipped(preview.summary) : null;
 
   return (
     <section className={`${CARD_CLS} space-y-3 p-4`}>
@@ -496,7 +539,39 @@ function ImportSection() {
           }}
         />
       </label>
-      {pending ? <p className="text-sm text-muted">Importing…</p> : null}
+      {pending ? (
+        <p className="text-sm text-muted">{preview ? "Importing…" : "Checking file…"}</p>
+      ) : null}
+      {preview && !pending ? (
+        <div className="space-y-3 rounded-2xl border border-line bg-chip/40 p-3">
+          <p className="text-sm font-bold text-ink">Preview · {preview.fileName}</p>
+          {previewParts.length > 0 ? (
+            <p className="text-sm text-ink">This will merge {previewParts.join(", ")}.</p>
+          ) : (
+            <p className="text-sm text-ink">Nothing new to merge.</p>
+          )}
+          {skipped ? <p className="text-xs text-muted">{skipped}</p> : null}
+          <p className="text-xs text-muted">
+            Nothing has changed yet. Existing data is kept; matching days are merged.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setPreview(null)}
+              className="rounded-2xl border border-line bg-chip py-3 text-base font-bold text-ink transition-colors duration-150 hover:bg-chip-hover"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirm}
+              className={`${PRIMARY_BTN} bg-brand py-3 text-base hover:bg-brand-dark`}
+            >
+              Apply import
+            </button>
+          </div>
+        </div>
+      ) : null}
       {message ? (
         <p role="status" className="text-sm font-medium text-ink">
           {message}

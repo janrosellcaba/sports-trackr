@@ -60,7 +60,7 @@ sudo systemctl disable sports-trackr >/dev/null 2>&1 || true
 echo "🩺 [5/5] Waiting for health…"
 ok=0
 for _ in $(seq 1 30); do
-  if curl -fsS -o /dev/null "http://127.0.0.1:3005/login"; then
+  if curl -fsS -o /dev/null "http://127.0.0.1:3005/api/health"; then
     ok=1
     break
   fi

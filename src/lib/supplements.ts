@@ -2,7 +2,16 @@ import { isDateKey } from "@/lib/calculations";
 import { parseDecimal } from "@/lib/numbers";
 import { trimNumber } from "@/lib/units";
 
-export const SUPPLEMENT_IDS = ["protein", "energy", "coffee"] as const;
+export const SUPPLEMENT_IDS = [
+  "protein",
+  "creatine",
+  "energy",
+  "electrolytes",
+  "coffee",
+  "fishoil",
+  "multivitamin",
+  "custom",
+] as const;
 export type SupplementId = (typeof SUPPLEMENT_IDS)[number];
 
 export const COFFEE_SIZES = ["Espresso", "Small", "Medium", "Large"] as const;
@@ -11,7 +20,7 @@ export type CoffeeSize = (typeof COFFEE_SIZES)[number];
 export type SupplementDefinition = {
   id: SupplementId;
   name: string;
-  amountKind: "grams" | "ml" | "size";
+  amountKind: "grams" | "ml" | "size" | "text";
   placeholder?: string;
 };
 
@@ -23,15 +32,45 @@ export const SUPPLEMENTS: SupplementDefinition[] = [
     placeholder: "24",
   },
   {
+    id: "creatine",
+    name: "Creatine",
+    amountKind: "grams",
+    placeholder: "5",
+  },
+  {
     id: "energy",
     name: "Energy drink",
     amountKind: "ml",
     placeholder: "250",
   },
   {
+    id: "electrolytes",
+    name: "Electrolytes",
+    amountKind: "ml",
+    placeholder: "500",
+  },
+  {
     id: "coffee",
     name: "Coffee",
     amountKind: "size",
+  },
+  {
+    id: "fishoil",
+    name: "Fish oil",
+    amountKind: "text",
+    placeholder: "2 caps",
+  },
+  {
+    id: "multivitamin",
+    name: "Multivitamin",
+    amountKind: "text",
+    placeholder: "1 tablet",
+  },
+  {
+    id: "custom",
+    name: "Custom",
+    amountKind: "text",
+    placeholder: "dose / note",
   },
 ];
 
@@ -48,6 +87,7 @@ export function supplementDefinition(id: string): SupplementDefinition | null {
 
 export function supplementFromName(name: string): SupplementDefinition | null {
   const key = name.trim().toLowerCase();
+  if (key === "custom") return null;
   return SUPPLEMENTS.find((item) => item.name.toLowerCase() === key) ?? null;
 }
 
@@ -86,14 +126,17 @@ export function parseSupplementAmount(
   amountRaw: string,
 ): string {
   const amount = amountRaw.trim();
-  if (type === "protein") {
+  const definition = supplementDefinition(type);
+  if (!definition) throw new Error("Pick a supplement.");
+
+  if (definition.amountKind === "grams") {
     const grams = parsePositiveAmount(
       stripUnit(amount, /\s*(g|grams?)\s*$/i),
-      "Protein (g)",
+      `${definition.name} (g)`,
     );
     return formatProteinDose(grams);
   }
-  if (type === "energy") {
+  if (definition.amountKind === "ml") {
     const ml = parsePositiveAmount(
       stripUnit(amount, /\s*ml\s*$/i),
       "Amount (ml)",
@@ -103,25 +146,35 @@ export function parseSupplementAmount(
     }
     return formatEnergyDose(ml);
   }
-  const size = COFFEE_SIZES.find(
-    (item) => item.toLowerCase() === amount.toLowerCase(),
-  );
-  if (!size) throw new Error("Pick a coffee size.");
-  return size;
+  if (definition.amountKind === "size") {
+    const size = COFFEE_SIZES.find(
+      (item) => item.toLowerCase() === amount.toLowerCase(),
+    );
+    if (!size) throw new Error("Pick a coffee size.");
+    return size;
+  }
+  if (!amount) throw new Error("Dose is required.");
+  if (amount.length > 40) throw new Error("Dose must be 40 characters or fewer.");
+  return amount;
 }
 
 export function amountFromDose(type: SupplementId, dose: string): string {
   const trimmed = dose.trim();
-  if (type === "protein") {
+  const definition = supplementDefinition(type);
+  if (!definition) return trimmed;
+  if (definition.amountKind === "grams") {
     return stripUnit(trimmed, /\s*(g|grams?)\s*$/i);
   }
-  if (type === "energy") {
+  if (definition.amountKind === "ml") {
     return stripUnit(trimmed, /\s*ml\s*$/i);
   }
-  const size = COFFEE_SIZES.find(
-    (item) => item.toLowerCase() === trimmed.toLowerCase(),
-  );
-  return size ?? "";
+  if (definition.amountKind === "size") {
+    const size = COFFEE_SIZES.find(
+      (item) => item.toLowerCase() === trimmed.toLowerCase(),
+    );
+    return size ?? "";
+  }
+  return trimmed;
 }
 
 export type ParsedSupplementIntake = {
@@ -134,12 +187,20 @@ export function parseSupplementIntakeInput(input: {
   type: string;
   amount: string;
   date: string;
+  customName?: string;
 }): ParsedSupplementIntake {
   const definition = supplementDefinition(input.type);
   if (!definition) throw new Error("Pick a supplement.");
   if (!isDateKey(input.date)) throw new Error("Invalid date.");
+  let name = definition.name;
+  if (definition.id === "custom") {
+    const custom = (input.customName ?? "").trim();
+    if (custom.length < 2) throw new Error("Name your custom supplement.");
+    if (custom.length > 40) throw new Error("Name must be 40 characters or fewer.");
+    name = custom;
+  }
   return {
-    name: definition.name,
+    name,
     dose: parseSupplementAmount(definition.id, input.amount),
     date: input.date,
   };

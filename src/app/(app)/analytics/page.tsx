@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requireUser } from "@/app/actions/auth";
 import {
   getAnalyticsSummary,
   getMuscleRecovery,
@@ -19,10 +20,11 @@ export default async function AnalyticsPage({
   const period = parseAnalyticsPeriod(params.period);
   const today = await getRequestToday();
   const month = parseAnalyticsMonth(params.month, today);
-  const [summary, exercises, recovery] = await Promise.all([
+  const [summary, exercises, recovery, user] = await Promise.all([
     getAnalyticsSummary(period, undefined, month),
     getNotebookExercises(),
     getMuscleRecovery(),
+    requireUser(),
   ]);
 
   return (
@@ -33,6 +35,16 @@ export default async function AnalyticsPage({
       period={period}
       month={month}
       months={monthOptions(summary.firstActivityDate, today)}
+      today={today}
+      locale={user.locale}
+      profile={{
+        heightCm: user.heightCm,
+        sex: user.sex,
+        birthYear: user.birthYear,
+        goal: user.goal,
+        experience: user.experience,
+        profileNotes: user.profileNotes,
+      }}
     />
   );
 }

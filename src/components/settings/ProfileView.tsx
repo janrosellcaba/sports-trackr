@@ -8,6 +8,7 @@ import {
   GOAL_OPTIONS,
   MAX_NOTES_LENGTH,
   SEX_OPTIONS,
+  profileLabels,
   type Profile,
 } from "@/lib/profile";
 import { CARD_CLS, INPUT_CLS, LABEL_CLS, PRIMARY_BTN, chipClass } from "@/lib/ui";
@@ -32,14 +33,15 @@ function toDraft(profile: Profile): Draft {
   };
 }
 
-const SEX_LABEL: Record<string, string> = {
-  male: "Male",
-  female: "Female",
-  other: "Other",
-};
-
-export function ProfileView({ profile }: { profile: Profile }) {
+export function ProfileView({
+  profile,
+  locale = "en",
+}: {
+  profile: Profile;
+  locale?: string;
+}) {
   const router = useRouter();
+  const labels = profileLabels(locale);
   const [draft, setDraft] = useState<Draft>(() => toDraft(profile));
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -119,7 +121,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
                 onClick={() => toggle("sex", option)}
                 className={`${chipClass(draft.sex === option)} w-full py-3`}
               >
-                {SEX_LABEL[option]}
+                {labels.sex[option]}
               </button>
             ))}
           </div>
@@ -136,7 +138,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
                 onClick={() => toggle("goal", option.key)}
                 className={chipClass(draft.goal === option.key)}
               >
-                {option.label}
+                {labels.goal[option.key]}
               </button>
             ))}
           </div>
@@ -153,7 +155,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
                 onClick={() => toggle("experience", option.key)}
                 className={`${chipClass(draft.experience === option.key)} w-full text-left`}
               >
-                {option.label}
+                {labels.experience[option.key]}
               </button>
             ))}
           </div>

@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Trash2 } from "lucide-react";
+import { getLogStateOlder } from "@/app/actions/data";
 import { deleteGymSession } from "@/app/actions/gym";
 import { deleteSport } from "@/app/actions/sports";
 import { deleteSupplement } from "@/app/actions/supplements";
@@ -71,21 +72,27 @@ const FILTERS: { key: Filter; label: string }[] = [
 
 export function LogView({
   today,
+  since: initialSince,
+  hasOlder: initialHasOlder,
   gymSessions,
   sports,
   supplements,
   bodyWeights,
   muscles,
   sportCatalog = [],
+  locale = "en",
   profile = EMPTY_PROFILE,
 }: {
   today: string;
+  since: string;
+  hasOlder: boolean;
   gymSessions: GymSessionPayload[];
   sports: SportSessionPayload[];
   supplements: SupplementPayload[];
   bodyWeights: BodyWeightPayload[];
   muscles: MusclePayload[];
   sportCatalog?: SportCatalogPayload[];
+  locale?: string;
   profile?: Profile;
 }) {
   const router = useRouter();
@@ -99,6 +106,9 @@ export function LogView({
   const [editingSupplement, setEditingSupplement] = useState<SupplementPayload | null>(
     null,
   );
+  const [since, setSince] = useState(initialSince);
+  const [hasOlder, setHasOlder] = useState(initialHasOlder);
+  const [loadingOlder, startLoadOlder] = useTransition();
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{
@@ -110,12 +120,29 @@ export function LogView({
   const [gym, setGym] = useLatestProps(gymSessions);
   const [sportRows, setSportRows] = useLatestProps(sports);
   const [suppRows, setSuppRows] = useLatestProps(supplements);
+  const [weights, setWeights] = useLatestProps(bodyWeights);
 
   const canCopy =
     gym.length > 0 ||
     sportRows.length > 0 ||
     suppRows.length > 0 ||
-    bodyWeights.length > 0;
+    weights.length > 0;
+
+  function loadOlder() {
+    startLoadOlder(async () => {
+      try {
+        const older = await getLogStateOlder(since);
+        setGym((current) => mergeById(current, older.gymSessions));
+        setSportRows((current) => mergeById(current, older.sports));
+        setSuppRows((current) => mergeById(current, older.supplements));
+        setWeights((current) => mergeById(current, older.bodyWeights));
+        setSince(older.since);
+        setHasOlder(older.hasOlder);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not load older days.");
+      }
+    });
+  }
 
   const days = useMemo(() => {
     const map = new Map<string, DayGroup>();
@@ -196,7 +223,7 @@ export function LogView({
         gymSessions: gym,
         sports: sportRows,
         supplements: suppRows,
-        bodyWeights,
+        bodyWeights: weights,
       },
       range,
       sportNames,
@@ -278,12 +305,14 @@ export function LogView({
           {monthGroups.map((group) => (
             <div key={group.month}>
               {monthGroups.length > 1 ? (
-                <p className={`${LABEL_CLS} mb-3`}>{formatMonthYear(group.days[0].date)}</p>
+                <p className={`${LABEL_CLS} mb-3`}>
+                  {formatMonthYear(group.days[0].date, locale)}
+                </p>
               ) : null}
               <section className={`${CARD_CLS} divide-y divide-line overflow-hidden`}>
                 {group.days.map((day) => {
                   const open = openDate === day.date;
-                  const heading = dateHeadingParts(day.date);
+                  const heading = dateHeadingParts(day.date, locale);
                   const chips = logChips(day, filter, distanceUnit, sportNames);
                   return (
                     <article key={day.date}>
@@ -514,6 +543,16 @@ export function LogView({
               </section>
             </div>
           ))}
+          {hasOlder ? (
+            <button
+              type="button"
+              disabled={loadingOlder}
+              onClick={loadOlder}
+              className={`${CARD_CLS} flex min-h-12 w-full items-center justify-center text-sm font-bold text-ink transition-colors duration-150 hover:bg-chip/40 disabled:opacity-60`}
+            >
+              {loadingOlder ? "Loading…" : "Load older days"}
+            </button>
+          ) : null}
         </div>
       )}
 
@@ -590,6 +629,12 @@ function dayMatches(day: DayGroup, query: string, catalog: SportDefinition[]): b
     ...day.supplements.flatMap((item) => [item.name, item.dose]),
   ];
   return parts.join("\n").toLowerCase().includes(needle);
+}
+
+function mergeById<T extends { id: string }>(current: T[], incoming: T[]): T[] {
+  const map = new Map(current.map((item) => [item.id, item]));
+  for (const item of incoming) map.set(item.id, item);
+  return Array.from(map.values());
 }
 
 function logChips(

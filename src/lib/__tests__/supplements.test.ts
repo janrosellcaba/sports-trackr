@@ -77,6 +77,7 @@ describe("amountFromDose", () => {
 describe("supplementFromName", () => {
   it("matches the hardcoded labels", () => {
     expect(supplementFromName("Protein shake")?.id).toBe("protein");
-    expect(supplementFromName("Creatine")).toBeNull();
+    expect(supplementFromName("Creatine")?.id).toBe("creatine");
+    expect(supplementFromName("Mystery powder")).toBeNull();
   });
 });

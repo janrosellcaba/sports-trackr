@@ -47,6 +47,8 @@ describe("LogView trainer copy", () => {
     render(
       <LogView
         today="2026-10-06"
+        since="2026-07-08"
+        hasOlder={false}
         gymSessions={[gym("2026-10-06"), gym("2026-08-01")]}
         sports={[
           {
@@ -103,6 +105,8 @@ describe("LogView trainer copy", () => {
     render(
       <LogView
         today="2026-10-06"
+        since="2026-07-08"
+        hasOlder={false}
         gymSessions={[gym("2026-10-06"), gym("2026-08-01")]}
         sports={[]}
         supplements={[]}

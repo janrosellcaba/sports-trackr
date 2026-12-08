@@ -91,4 +91,25 @@ describe("buildAnalyticsAiBrief", () => {
     expect(brief).not.toContain("personal-finance");
     expect(perWeekRate(5, 7)).toBe(5);
   });
+
+  it("adds the reply language and profile lines when given", () => {
+    const payload = trainerPayload(summary, [], "kg", "km", {
+      language: "Spanish",
+      profileLines: ["- Height: 180 cm", "- Main goal: Strength"],
+    });
+    const brief = buildAnalyticsAiBrief(payload, { generatedAt: "2026-10-03" });
+
+    expect(payload.language).toBe("Spanish");
+    expect(payload.profile).toEqual(["- Height: 180 cm", "- Main goal: Strength"]);
+    expect(brief).toContain("Reply entirely in Spanish.");
+    expect(brief).toContain('"language": "Spanish"');
+    expect(brief).toContain("- Height: 180 cm");
+  });
+
+  it("omits profile when there are no lines", () => {
+    const payload = trainerPayload(summary, [], "kg", "km", { profileLines: [] });
+    expect(payload).not.toHaveProperty("profile");
+    expect(buildAnalyticsAiBrief(payload)).not.toContain('"profile"');
+    expect(buildAnalyticsAiBrief(payload)).toContain("Reply entirely in English.");
+  });
 });

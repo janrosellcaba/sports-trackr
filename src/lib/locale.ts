@@ -15,3 +15,14 @@ export const LOCALE_LABELS: Record<AppLocale, string> = {
   es: "Español",
   ca: "Català",
 };
+
+/** English names for AI prompts ("Reply entirely in ..."). */
+export const LOCALE_REPLY_LANGUAGE: Record<AppLocale, string> = {
+  en: "English",
+  es: "Spanish",
+  ca: "Catalan",
+};
+
+export function replyLanguageName(value: unknown): string {
+  return LOCALE_REPLY_LANGUAGE[parseAppLocale(value)];
+}

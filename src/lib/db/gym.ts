@@ -42,9 +42,20 @@ export async function findGymSessionByDate(userId: string, date: string) {
   });
 }
 
-export async function listGymSessionsForUser(userId: string, take?: number) {
+export async function listGymSessionsForUser(
+  userId: string,
+  opts?: { take?: number; since?: string; until?: string },
+) {
+  const take = opts?.take;
+  const dateFilter =
+    opts?.since || opts?.until
+      ? {
+          ...(opts.since ? { gte: opts.since } : {}),
+          ...(opts.until ? { lte: opts.until } : {}),
+        }
+      : undefined;
   return prisma.gymSession.findMany({
-    where: { userId },
+    where: { userId, ...(dateFilter ? { date: dateFilter } : {}) },
     orderBy: { date: "desc" },
     ...(take ? { take } : {}),
     include: sessionInclude,

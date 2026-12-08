@@ -42,6 +42,7 @@ export function HomeView({
   sportCatalog,
   shape,
   week,
+  locale = "en",
 }: {
   today: string;
   date: string;
@@ -55,6 +56,7 @@ export function HomeView({
   sportCatalog: SportCatalogPayload[];
   shape: { score: number; weekChange: number | null } | null;
   week: WeekDayCell[];
+  locale?: string;
 }) {
   const router = useRouter();
   const { massUnit } = useUnits();
@@ -95,7 +97,7 @@ export function HomeView({
     <div className="space-y-6">
       <div className="flex items-end justify-between gap-3">
         <h1 className={PAGE_TITLE}>
-          {date === today ? "Today" : formatDisplayDate(date)}
+          {date === today ? "Today" : formatDisplayDate(date, locale)}
         </h1>
         {shape ? (
           <p className="pb-0.5 text-right">

@@ -1,9 +1,16 @@
 import { defaultExerciseSeeds } from "@/lib/catalog";
-import { parseAppLocale } from "@/lib/locale";
+import { LOCALES, parseAppLocale } from "@/lib/locale";
 import { nameKey } from "@/lib/names";
 import { prisma } from "@/lib/prisma";
 import { SPORTS, encodeSportFields } from "@/lib/sports";
-import { starterMuscles } from "@/lib/starter-catalog";
+import {
+  STARTER_EXERCISE_KEYS,
+  STARTER_MUSCLE_KEYS,
+  starterExercises,
+  starterMuscles,
+  type StarterExerciseKey,
+  type StarterMuscleKey,
+} from "@/lib/starter-catalog";
 
 export async function ensureDefaultMuscles(
   userId: string,
@@ -117,4 +124,70 @@ export async function seedStarterCatalog(userId: string, locale: unknown): Promi
       data: { catalogSeeded: true, locale: lang },
     }),
   ]);
+}
+
+function starterMuscleKeyFromStored(nameKeyValue: string): StarterMuscleKey | null {
+  return (STARTER_MUSCLE_KEYS as readonly string[]).includes(nameKeyValue)
+    ? (nameKeyValue as StarterMuscleKey)
+    : null;
+}
+
+function starterExerciseKeyFromStored(nameKeyValue: string): StarterExerciseKey | null {
+  for (const locale of LOCALES) {
+    for (const exercise of starterExercises(locale)) {
+      if (nameKey(exercise.name) === nameKeyValue) return exercise.key;
+    }
+  }
+  return (STARTER_EXERCISE_KEYS as readonly string[]).includes(nameKeyValue)
+    ? (nameKeyValue as StarterExerciseKey)
+    : null;
+}
+
+/** Rename starter muscles/lifts to the new locale without touching custom rows. */
+export async function relabelStarterCatalog(
+  userId: string,
+  locale: unknown,
+): Promise<void> {
+  const lang = parseAppLocale(locale);
+  const muscles = starterMuscles(lang);
+  const muscleNameByKey = new Map(muscles.map((item) => [item.key, item.name]));
+  const exerciseNameByKey = new Map(
+    starterExercises(lang).map((item) => [item.key, item.name]),
+  );
+
+  const existingMuscles = await prisma.muscle.findMany({
+    where: { userId },
+    select: { id: true, name: true, nameKey: true },
+  });
+  for (const muscle of existingMuscles) {
+    const key = starterMuscleKeyFromStored(muscle.nameKey);
+    if (!key) continue;
+    const nextName = muscleNameByKey.get(key);
+    if (!nextName || nextName === muscle.name) continue;
+    await prisma.$transaction([
+      prisma.muscle.update({
+        where: { id: muscle.id },
+        data: { name: nextName },
+      }),
+      prisma.muscleHit.updateMany({
+        where: { muscleId: muscle.id },
+        data: { muscleName: nextName },
+      }),
+    ]);
+  }
+
+  const existingExercises = await prisma.customExercise.findMany({
+    where: { userId },
+    select: { id: true, name: true, nameKey: true },
+  });
+  for (const exercise of existingExercises) {
+    const key = starterExerciseKeyFromStored(exercise.nameKey);
+    if (!key) continue;
+    const nextName = exerciseNameByKey.get(key);
+    if (!nextName || nextName === exercise.name) continue;
+    await prisma.customExercise.update({
+      where: { id: exercise.id },
+      data: { name: nextName, nameKey: nameKey(nextName) },
+    });
+  }
 }
