@@ -32,7 +32,7 @@ export function OnboardingTour({
 }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  const [step, setStep] = useState<OnboardingStepId>(forced ? "language" : "welcome");
+  const [step, setStep] = useState<OnboardingStepId>("language");
   const [lang, setLang] = useState<AppLocale>(locale);
   const [seenLocale, setSeenLocale] = useState(locale);
   // Follow the parent's locale when it changes, without an effect.
@@ -91,17 +91,43 @@ export function OnboardingTour({
 
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/55 p-4 sm:items-center">
+    <div className="tour-overlay fixed inset-0 z-[80] flex items-end justify-center p-4 sm:items-center">
+      {forced ? (
+        <div className="absolute inset-0" aria-hidden="true" />
+      ) : (
+        <div
+          className="absolute inset-0"
+          aria-hidden="true"
+          onClick={onClose}
+        />
+      )}
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`${CARD_CLS} w-full max-w-md p-5 shadow-[var(--shadow-card)]`}
+        className={`${CARD_CLS} sheet-enter relative z-10 w-full max-w-md p-5 shadow-[var(--shadow-float)]`}
       >
         <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <p className={LABEL_CLS}>
+          <div className="min-w-0 flex-1">
+            <div
+              className="flex items-center gap-1.5"
+              role="progressbar"
+              aria-valuemin={1}
+              aria-valuemax={stepCount}
+              aria-valuenow={stepIndex + 1}
+              aria-label={`${stepIndex + 1} of ${stepCount}`}
+            >
+              {ONBOARDING_STEPS.map((id, index) => (
+                <span
+                  key={id}
+                  className={`h-1.5 flex-1 rounded-full transition-colors duration-200 ${
+                    index <= stepIndex ? "bg-brand" : "bg-chip"
+                  }`}
+                />
+              ))}
+            </div>
+            <p className={`${LABEL_CLS} mt-3`}>
               {stepIndex + 1} / {stepCount}
             </p>
             <h2 id={titleId} className="mt-1 font-display text-2xl font-bold text-ink">
@@ -115,30 +141,36 @@ export function OnboardingTour({
           )}
         </div>
 
-        <p className="text-sm leading-relaxed text-muted">{body.text}</p>
+        <div key={step} className="tour-step-enter">
+          <p className="text-sm leading-relaxed text-muted">{body.text}</p>
 
-        {step === "language" ? (
-          <div className="mt-4 grid grid-cols-3 gap-2" role="group" aria-label={copy.languageTitle}>
-            {LOCALES.map((item) => (
-              <button
-                key={item}
-                type="button"
-                aria-pressed={lang === item}
-                className={`${chipClass(lang === item)} w-full py-3`}
-                onClick={() => persistLocale(item)}
-              >
-                {LOCALE_LABELS[item]}
-              </button>
-            ))}
-          </div>
-        ) : null}
+          {step === "language" ? (
+            <div
+              className="mt-4 grid grid-cols-3 gap-2"
+              role="group"
+              aria-label={copy.languageTitle}
+            >
+              {LOCALES.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={lang === item}
+                  className={`${chipClass(lang === item)} w-full py-3`}
+                  onClick={() => persistLocale(item)}
+                >
+                  {LOCALE_LABELS[item]}
+                </button>
+              ))}
+            </div>
+          ) : null}
 
-        {step === "done" ? (
-          <div className="mt-4 space-y-3">
-            <CatalogList label={copy.musclesLabel} items={preview.muscles} />
-            <CatalogList label={copy.exercisesLabel} items={preview.exercises} />
-          </div>
-        ) : null}
+          {step === "done" ? (
+            <div className="mt-4 space-y-3">
+              <CatalogList label={copy.musclesLabel} items={preview.muscles} />
+              <CatalogList label={copy.exercisesLabel} items={preview.exercises} />
+            </div>
+          ) : null}
+        </div>
 
         {error ? (
           <p role="alert" className="mt-3 text-sm font-medium text-danger">
@@ -171,7 +203,7 @@ export function OnboardingTour({
           ) : null}
           <button
             type="button"
-            className={`${PRIMARY_BTN} flex-1 px-4 py-3 text-base`}
+            className={`${PRIMARY_BTN} flex-1 bg-brand px-4 py-3 text-base hover:bg-brand-dark`}
             disabled={pending}
             onClick={goNext}
           >
@@ -211,9 +243,18 @@ function stepBody(
 
 function CatalogList({ label, items }: { label: string; items: string[] }) {
   return (
-    <div>
+    <div className="rounded-2xl border border-line bg-chip/40 px-3 py-3">
       <p className={`${LABEL_CLS} mb-2`}>{label}</p>
-      <p className="text-sm text-ink">{items.join(" · ")}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {items.map((item) => (
+          <span
+            key={item}
+            className="rounded-lg border border-line bg-paper px-2 py-1 text-xs font-semibold text-ink"
+          >
+            {item}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

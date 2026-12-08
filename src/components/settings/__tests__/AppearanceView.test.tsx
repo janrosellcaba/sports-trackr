@@ -17,12 +17,21 @@ vi.mock("@/components/theme/ThemeProvider", () => ({
   }),
 }));
 
+vi.mock("@/app/actions/onboarding", () => ({
+  saveOnboardingLocale: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
 describe("AppearanceView", () => {
-  it("only offers mode and accent, not weight or distance units", () => {
-    render(<AppearanceView />);
+  it("offers mode, accent, and language when locale is passed", () => {
+    render(<AppearanceView locale="en" />);
 
     expect(screen.getByRole("group", { name: "Color mode" })).toBeInTheDocument();
     expect(screen.getByRole("listbox", { name: "Accent" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Language" })).toBeInTheDocument();
     expect(
       screen.queryByRole("group", { name: "Weight unit" }),
     ).not.toBeInTheDocument();

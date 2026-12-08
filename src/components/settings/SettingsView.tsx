@@ -28,6 +28,7 @@ import {
   ExerciseCatalogView,
   MuscleCatalogView,
 } from "@/components/settings/CatalogViews";
+import { LanguageSwitcher } from "@/components/settings/LanguageSwitcher";
 import { SportCatalogView } from "@/components/settings/SportCatalogView";
 import { ProfileView } from "@/components/settings/ProfileView";
 import { SupportView } from "@/components/settings/SupportView";
@@ -47,12 +48,14 @@ import type {
 export type { SettingsSection } from "@/lib/settings";
 export { SETTINGS_SECTIONS } from "@/lib/settings";
 
-const PAGES: {
+type SettingsPage = {
   id: Exclude<SettingsSection, "menu">;
   label: string;
   hint: string;
   icon: typeof Dumbbell;
-}[] = [
+};
+
+const PAGES: SettingsPage[] = [
   {
     id: "muscles",
     label: "Muscles",
@@ -102,6 +105,17 @@ const PAGES: {
     icon: LifeBuoy,
   },
 ];
+
+const GROUPS: { label: string; ids: SettingsPage["id"][] }[] = [
+  { label: "Catalog", ids: ["muscles", "sports", "exercises"] },
+  { label: "You", ids: ["profile", "appearance"] },
+  { label: "App", ids: ["data", "account", "support"] },
+];
+
+const PAGE_BY_ID = Object.fromEntries(PAGES.map((page) => [page.id, page])) as Record<
+  SettingsPage["id"],
+  SettingsPage
+>;
 
 export function SettingsView({
   user,
@@ -164,7 +178,7 @@ export function SettingsView({
 
         {section === "appearance" ? (
           <SectionIntro title="Appearance">
-            <AppearanceView />
+            <AppearanceView locale={user.locale} />
           </SectionIntro>
         ) : null}
 
@@ -197,48 +211,105 @@ export function SettingsView({
 
   return (
     <div className="space-y-6">
-      <h1 className={PAGE_TITLE}>Settings</h1>
-
-      <div className={`${CARD_CLS} overflow-hidden`}>
-        {PAGES.map((item, index) => {
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.id}
-              href={`/settings/${item.id}`}
-              className={`flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-chip/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/20 ${
-                index > 0 ? "border-t border-line" : ""
-              }`}
-            >
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-chip text-ink">
-                <Icon className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-base font-bold text-ink">{item.label}</span>
-                <span className="block text-xs text-muted">{item.hint}</span>
-              </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
-            </Link>
-          );
-        })}
+      <div>
+        <h1 className={PAGE_TITLE}>Settings</h1>
+        <p className="mt-1 text-sm text-muted">Catalog, look, language, and account.</p>
       </div>
 
-      {isAdminUser(user.username) ? <AdminPanel currentUserId={user.id} /> : null}
+      <LanguageSwitcher locale={user.locale} />
 
-      <TourReplay locale={user.locale} />
-      <LogoutButton />
+      {GROUPS.map((group) => (
+        <SettingsGroup key={group.label} label={group.label}>
+          {group.ids.map((id, index) => {
+            const item = PAGE_BY_ID[id];
+            return (
+              <SettingsLink
+                key={item.id}
+                href={`/settings/${item.id}`}
+                icon={item.icon}
+                label={item.label}
+                hint={item.hint}
+                bordered={index > 0}
+              />
+            );
+          })}
+        </SettingsGroup>
+      ))}
+
+      <SettingsGroup label="Session">
+        <TourReplay locale={user.locale} bordered={false} />
+        {isAdminUser(user.username) ? (
+          <AdminPanel currentUserId={user.id} asRow />
+        ) : null}
+        <LogoutButton bordered />
+      </SettingsGroup>
     </div>
   );
 }
 
-function TourReplay({ locale }: { locale: string }) {
+function SettingsGroup({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-2">
+      <p className={`${LABEL_CLS} px-1`}>{label}</p>
+      <div className={`${CARD_CLS} overflow-hidden`}>{children}</div>
+    </section>
+  );
+}
+
+function SettingsLink({
+  href,
+  icon: Icon,
+  label,
+  hint,
+  bordered,
+}: {
+  href: string;
+  icon: typeof Dumbbell;
+  label: string;
+  hint: string;
+  bordered: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={`flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-chip/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/20 ${
+        bordered ? "border-t border-line" : ""
+      }`}
+    >
+      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-chip text-ink">
+        <Icon className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-bold text-ink">{label}</span>
+        <span className="block text-xs text-muted">{hint}</span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
+    </Link>
+  );
+}
+
+function TourReplay({
+  locale,
+  bordered,
+}: {
+  locale: string;
+  bordered: boolean;
+}) {
   const { openTour } = useTour();
   const copy = onboardingCopy(locale);
   return (
     <button
       type="button"
       onClick={openTour}
-      className={`${CARD_CLS} flex min-h-14 w-full items-center gap-3 px-4 py-4 text-left transition-colors duration-150 hover:bg-chip/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/20`}
+      className={`flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-chip/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/20 ${
+        bordered ? "border-t border-line" : ""
+      }`}
     >
       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-chip text-ink">
         <Map className="h-5 w-5" aria-hidden="true" />
@@ -247,16 +318,21 @@ function TourReplay({ locale }: { locale: string }) {
         <span className="block text-base font-bold text-ink">{copy.replay}</span>
         <span className="block text-xs text-muted">{copy.replayHint}</span>
       </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
     </button>
   );
 }
 
-function LogoutButton() {
+function LogoutButton({ bordered = false }: { bordered?: boolean }) {
   return (
     <form action={logout}>
       <button
         type="submit"
-        className={`${CARD_CLS} flex min-h-14 w-full items-center gap-3 px-4 py-4 text-left text-danger transition-colors duration-150 hover:bg-danger-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-danger/20`}
+        className={`flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left text-danger transition-colors duration-150 hover:bg-danger-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-danger/20 ${
+          bordered
+            ? "border-t border-line"
+            : `${CARD_CLS} py-4 hover:bg-danger-soft`
+        }`}
       >
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-danger-soft">
           <LogOut className="h-5 w-5" aria-hidden="true" />
@@ -332,6 +408,7 @@ function ExportSection() {
 
   return (
     <section className={`${CARD_CLS} space-y-3 p-4`}>
+      <p className={LABEL_CLS}>Export</p>
       <button
         type="button"
         disabled={pending != null}

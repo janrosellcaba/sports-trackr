@@ -45,7 +45,7 @@ type TourCopy = {
 const COPY: Record<AppLocale, TourCopy> = {
   en: {
     languageTitle: "Language",
-    languageBody: "Tour copy and the starter catalog use this language. You can change it later by opening the tour again.",
+    languageBody: "Tour copy and the starter catalog use this language. Change it anytime in Settings.",
     welcomeTitle: "Trackr",
     welcomeBody: "A simple log for gym, sport, supplements, and body weight. A short starter catalog is ready so you can tap on day one.",
     homeTitle: "Home",
@@ -64,11 +64,11 @@ const COPY: Record<AppLocale, TourCopy> = {
     finish: "Start logging",
     close: "Close",
     replay: "App tour",
-    replayHint: "Language and walkthrough",
+    replayHint: "Quick walkthrough",
   },
   es: {
     languageTitle: "Idioma",
-    languageBody: "El tour y el catálogo inicial usan este idioma. Puedes cambiarlo más tarde abriendo el tour otra vez.",
+    languageBody: "El tour y el catálogo inicial usan este idioma. Puedes cambiarlo cuando quieras en Settings.",
     welcomeTitle: "Trackr",
     welcomeBody: "Un registro simple para gym, deporte, suplementos y peso. Hay un catálogo corto listo para el primer día.",
     homeTitle: "Home",
@@ -87,11 +87,11 @@ const COPY: Record<AppLocale, TourCopy> = {
     finish: "Empezar",
     close: "Cerrar",
     replay: "Tour de la app",
-    replayHint: "Idioma y guía",
+    replayHint: "Guía rápida",
   },
   ca: {
     languageTitle: "Idioma",
-    languageBody: "El tour i el catàleg inicial fan servir aquest idioma. El pots canviar més tard tornant a obrir el tour.",
+    languageBody: "El tour i el catàleg inicial fan servir aquest idioma. El pots canviar quan vulguis a Settings.",
     welcomeTitle: "Trackr",
     welcomeBody: "Un registre simple per a gimnàs, esport, suplements i pes. Hi ha un catàleg curt a punt per al primer dia.",
     homeTitle: "Home",
@@ -110,7 +110,7 @@ const COPY: Record<AppLocale, TourCopy> = {
     finish: "Comença",
     close: "Tanca",
     replay: "Tour de l'app",
-    replayHint: "Idioma i guia",
+    replayHint: "Guia ràpida",
   },
 };
 

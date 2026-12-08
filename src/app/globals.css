@@ -335,6 +335,30 @@ select:-webkit-autofill {
   animation: sheet-up 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes tour-fade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tour-step-enter {
+  animation: tour-fade 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tour-overlay {
+  background: color-mix(in srgb, var(--color-ink) 48%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+html[data-theme="light"] .tour-overlay {
+  background: color-mix(in srgb, #18181b 38%, transparent);
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -370,6 +394,7 @@ select:-webkit-autofill {
   .ai-shine::after,
   .ai-sparkle,
   .sheet-enter,
+  .tour-step-enter,
   .toast-enter,
   .toast-leave {
     animation: none;

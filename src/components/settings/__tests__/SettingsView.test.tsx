@@ -8,6 +8,10 @@ vi.mock("@/app/actions/account", () => ({ deleteAccount: vi.fn() }));
 vi.mock("@/app/actions/analytics", () => ({ exportMyData: vi.fn() }));
 vi.mock("@/app/actions/import", () => ({ importMyData: vi.fn() }));
 vi.mock("@/app/actions/contact", () => ({ sendSupportMessage: vi.fn() }));
+vi.mock("@/app/actions/onboarding", () => ({
+  saveOnboardingLocale: vi.fn(),
+  completeOnboarding: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
@@ -34,7 +38,7 @@ const user: AuthUser = {
 };
 
 describe("SettingsView", () => {
-  it("puts Support and Log out on the main settings screen", () => {
+  it("groups settings and exposes language, support, tour, and log out", () => {
     render(
       <SettingsView
         user={user}
@@ -44,11 +48,29 @@ describe("SettingsView", () => {
       />,
     );
 
+    expect(screen.getByText("Catalog")).toBeInTheDocument();
+    expect(screen.getByText("You")).toBeInTheDocument();
+    expect(screen.getByText("App")).toBeInTheDocument();
+    expect(screen.getByText("Session")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Language" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Support/ })).toHaveAttribute(
       "href",
       "/settings/support",
     );
     expect(screen.getByRole("button", { name: /App tour/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
+  });
+
+  it("shows admin for jan", () => {
+    render(
+      <SettingsView
+        user={{ ...user, username: "jan" }}
+        section="menu"
+        muscles={[]}
+        customExercises={[]}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: /Admin/ })).toBeInTheDocument();
   });
 });

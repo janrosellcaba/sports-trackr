@@ -81,8 +81,8 @@ export function BottomSheet({
   }
 
   const sheet = (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 backdrop-blur-[3px] sm:items-center">
-      <div className="absolute inset-0" />
+    <div className="tour-overlay fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+      <div className="absolute inset-0" aria-hidden="true" onClick={onClose} />
       <div
         ref={panelRef}
         role="dialog"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useAccentTheme } from "@/components/theme/ThemeProvider";
+import { LanguageSwitcher } from "@/components/settings/LanguageSwitcher";
 import {
   ACCENT_THEMES,
   ACCENT_THEME_IDS,
@@ -8,7 +9,7 @@ import {
 } from "@/lib/theme";
 import { CARD_CLS, LABEL_CLS, chipClass } from "@/lib/ui";
 
-export function AppearanceView() {
+export function AppearanceView({ locale }: { locale?: string }) {
   const { theme, setTheme, colorMode, setColorMode, saveError } = useAccentTheme();
 
   return (
@@ -17,6 +18,13 @@ export function AppearanceView() {
         <p role="alert" className="text-sm font-medium text-danger">
           {saveError}
         </p>
+      ) : null}
+
+      {locale ? (
+        <section className={`${CARD_CLS} space-y-3 p-4`}>
+          <p className={LABEL_CLS}>Language</p>
+          <LanguageSwitcher locale={locale} compact />
+        </section>
       ) : null}
 
       <section className={`${CARD_CLS} overflow-hidden`}>
@@ -53,7 +61,7 @@ export function AppearanceView() {
                   className={`flex items-center gap-3 rounded-2xl border px-3 py-3 text-left transition-colors duration-150 ${
                     active
                       ? "border-brand bg-brand/10"
-                      : "border-line bg-cream/40 hover:border-brand/40 hover:bg-chip/40"
+                      : "border-line bg-chip/50 hover:border-brand/40 hover:bg-chip"
                   }`}
                 >
                   <span

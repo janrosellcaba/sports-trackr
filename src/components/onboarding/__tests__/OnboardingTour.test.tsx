@@ -68,7 +68,7 @@ describe("OnboardingTour", () => {
     render(
       <OnboardingTour locale="es" forced={false} onLocale={vi.fn()} onClose={onClose} />,
     );
-    expect(screen.getByText("Trackr")).toBeInTheDocument();
+    expect(screen.getByText("Idioma")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cerrar" }));
     expect(onClose).toHaveBeenCalled();
   });
