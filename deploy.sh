@@ -1,37 +1,76 @@
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+# VPS deploy: pull a pre-built image, sync SQLite additively, restart the container.
+# Never runs npm install / npm run build on the server.
+set -euo pipefail
 
-# Non-interactive ssh sessions do not load nvm; use the same Node as the systemd service.
-export PATH="$HOME/.nvm/versions/node/v24.19.0/bin:$PATH"
+cd /home/jan/sports-trackr
 
-echo "🚀 [1/5] Descarregant últims canvis de Git..."
-git pull origin main
+COMPOSE=(docker-compose)
+if ! command -v docker-compose >/dev/null 2>&1; then
+  COMPOSE=(docker compose)
+fi
 
-echo "📦 [2/5] Instal·lant dependències..."
-npm install
+echo "🚀 [1/5] Pulling pre-built image…"
+"${COMPOSE[@]}" pull sport
 
-echo "🗄️ [3/5] Sincronitzant base de dades..."
-# Snapshot the live SQLite file first (consistent copy, even if the app is writing).
-node scripts/backup-sqlite.mjs
-npx prisma generate
-# Explicit additive column. This cannot drop tables or existing rows.
-node scripts/add-dual-weights-column.mjs
-# Additive create. Existing BodyWeight rows are left as-is.
-node scripts/add-body-weight-table.mjs
-# Additive columns. Existing users skip the first-run tour.
-node scripts/add-onboarding-columns.mjs
-# Additive nullable columns for the optional athlete profile.
-node scripts/add-profile-columns.mjs
-# Only the unused custom-supplement catalog. Gym, sports, weight, and intake logs stay.
-node scripts/drop-custom-supplements.mjs
-# Schema sync. Adds missing tables/columns only.
-# Do not pass --force-reset or --accept-data-loss — those would wipe live logs.
-npx prisma db push
+echo "💾 [2/5] Preparing data volume (keeps your SQLite)…"
+mkdir -p data backups
+if [ -f .env ]; then
+  set -a
+  # shellcheck disable=SC1091
+  source .env
+  set +a
+fi
 
-echo "🔨 [4/5] Compilant Next.js..."
-npm run build
+# One-time cutover from the old bare-metal ./dev.db into ./data/dev.db
+if [ ! -f data/dev.db ] && [ -f dev.db ]; then
+  echo "→ Moving existing dev.db into data/ (your logs stay)"
+  cp -a dev.db "backups/pre-docker-$(date +%Y%m%d-%H%M%S).db"
+  cp -a dev.db data/dev.db
+  if [ -f dev.db-wal ]; then cp -a dev.db-wal data/dev.db-wal; fi
+  if [ -f dev.db-shm ]; then cp -a dev.db-shm data/dev.db-shm; fi
+fi
 
-echo "🔄 [5/5] Reiniciant servei systemd..."
-sudo systemctl restart sports-trackr
+if [ ! -f data/dev.db ]; then
+  echo "❌ data/dev.db missing. Aborting so we do not start empty."
+  exit 1
+fi
 
-echo "✅ Tot llest i operatiu a https://sport.janrosell.com!"
+# Consistent snapshot before schema sync (safe with a live WAL DB).
+if command -v sqlite3 >/dev/null 2>&1; then
+  stamp="$(date +%Y%m%d-%H%M%S)"
+  sqlite3 data/dev.db ".backup 'backups/pre-deploy-${stamp}.db'"
+  echo "→ Backed up to backups/pre-deploy-${stamp}.db"
+  find backups -name 'pre-deploy-*.db' -type f -mtime +30 -delete 2>/dev/null || true
+fi
+
+echo "🗄️ [3/5] Additive schema sync inside the new image…"
+# Stop the app briefly so migrate and app do not race on the same SQLite file.
+"${COMPOSE[@]}" stop sport >/dev/null 2>&1 || true
+"${COMPOSE[@]}" run --rm --no-deps \
+  -e RUN_DB_SYNC=1 \
+  -e DATABASE_URL=file:/app/data/dev.db \
+  sport
+
+echo "🔄 [4/5] Starting container (and retiring systemd if present)…"
+sudo systemctl stop sports-trackr >/dev/null 2>&1 || true
+sudo systemctl disable sports-trackr >/dev/null 2>&1 || true
+"${COMPOSE[@]}" up -d --remove-orphans sport
+
+echo "🩺 [5/5] Waiting for health…"
+ok=0
+for _ in $(seq 1 30); do
+  if curl -fsS -o /dev/null "http://127.0.0.1:3005/login"; then
+    ok=1
+    break
+  fi
+  sleep 1
+done
+
+if [ "$ok" != "1" ]; then
+  echo "❌ Container did not become healthy on :3005"
+  "${COMPOSE[@]}" logs --tail=80 sport || true
+  exit 1
+fi
+
+echo "✅ Tot llest i operatiu a https://sport.janrosell.com! (Docker, DB preserved)"
