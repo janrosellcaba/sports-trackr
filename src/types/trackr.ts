@@ -37,6 +37,16 @@ export type SupplementPayload = {
   date: string;
 };
 
+export type CustomSupplementPayload = {
+  id: string;
+  name: string;
+  nameKey: string;
+  defaultDose: string;
+  amountKind: "grams" | "ml" | "size" | "text";
+  sortOrder: number;
+  createdAt: string;
+};
+
 export type BodyWeightPayload = {
   id: string;
   date: string;

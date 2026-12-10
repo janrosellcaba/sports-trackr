@@ -14,6 +14,7 @@ import {
   LogOut,
   Map,
   Palette,
+  Pill,
   User,
   UserRound,
 } from "lucide-react";
@@ -34,6 +35,7 @@ import {
 } from "@/components/settings/CatalogViews";
 import { LanguageSwitcher } from "@/components/settings/LanguageSwitcher";
 import { SportCatalogView } from "@/components/settings/SportCatalogView";
+import { SupplementCatalogView } from "@/components/settings/SupplementCatalogView";
 import { ProfileView } from "@/components/settings/ProfileView";
 import { SupportView } from "@/components/settings/SupportView";
 import { confirmsUsername, isAdminUser } from "@/lib/auth-logic";
@@ -45,6 +47,7 @@ import { useTour } from "@/components/onboarding/TourProvider";
 import type { AuthUser } from "@/lib/auth";
 import type {
   CustomExercisePayload,
+  CustomSupplementPayload,
   MusclePayload,
   SportCatalogPayload,
 } from "@/types/trackr";
@@ -79,6 +82,12 @@ const PAGES: SettingsPage[] = [
     icon: Dumbbell,
   },
   {
+    id: "supplements",
+    label: "Supplements",
+    hint: "Home tiles · dose type",
+    icon: Pill,
+  },
+  {
     id: "profile",
     label: "Profile",
     hint: "Height, sex, goal · for the AI coach",
@@ -111,7 +120,7 @@ const PAGES: SettingsPage[] = [
 ];
 
 const GROUPS: { label: string; ids: SettingsPage["id"][] }[] = [
-  { label: "Catalog", ids: ["muscles", "sports", "exercises"] },
+  { label: "Catalog", ids: ["muscles", "sports", "exercises", "supplements"] },
   { label: "You", ids: ["profile", "appearance"] },
   { label: "App", ids: ["data", "account", "support"] },
 ];
@@ -127,6 +136,7 @@ export function SettingsView({
   muscles,
   customExercises,
   sportCatalog = [],
+  supplementCatalog = [],
   sessions = [],
 }: {
   user: AuthUser;
@@ -134,6 +144,7 @@ export function SettingsView({
   muscles: MusclePayload[];
   customExercises: CustomExercisePayload[];
   sportCatalog?: SportCatalogPayload[];
+  supplementCatalog?: CustomSupplementPayload[];
   sessions?: AccountSession[];
 }) {
   if (section !== "menu") {
@@ -162,6 +173,12 @@ export function SettingsView({
         {section === "exercises" ? (
           <SectionIntro title="Exercises">
             <ExerciseCatalogView initial={customExercises} muscles={muscles} />
+          </SectionIntro>
+        ) : null}
+
+        {section === "supplements" ? (
+          <SectionIntro title="Supplements">
+            <SupplementCatalogView initial={supplementCatalog} />
           </SectionIntro>
         ) : null}
 

@@ -14,6 +14,8 @@ export default async function SettingsPage() {
       section="menu"
       muscles={catalog.muscles}
       customExercises={catalog.customExercises}
+      sportCatalog={catalog.sportCatalog}
+      supplementCatalog={catalog.supplementCatalog}
     />
   );
 }

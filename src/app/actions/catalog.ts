@@ -12,8 +12,14 @@ import { nameKey } from "@/lib/names";
 import { prisma } from "@/lib/prisma";
 import { isUniqueConstraintError } from "@/lib/prisma-errors";
 import { revalidateApp } from "@/lib/revalidate";
+import { ensureSupplementsCatalog } from "@/lib/seed-catalog";
+import {
+  isAmountKind,
+  parseSupplementCatalogInput,
+} from "@/lib/supplements";
 import type {
   CustomExercisePayload,
+  CustomSupplementPayload,
   MusclePayload,
 } from "@/types/trackr";
 
@@ -430,4 +436,167 @@ export async function deleteCustomExercise(id: string): Promise<void> {
   });
   if (result.count === 0) throw new Error("Custom exercise not found.");
   revalidateApp();
+}
+
+function serializeCustomSupplement(row: {
+  id: string;
+  name: string;
+  nameKey: string;
+  defaultDose: string;
+  amountKind: string;
+  sortOrder: number;
+  createdAt: Date;
+}): CustomSupplementPayload {
+  return {
+    id: row.id,
+    name: row.name,
+    nameKey: row.nameKey,
+    defaultDose: row.defaultDose,
+    amountKind: isAmountKind(row.amountKind) ? row.amountKind : "text",
+    sortOrder: row.sortOrder,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export async function listCustomSupplementsForUser(
+  userId: string,
+): Promise<CustomSupplementPayload[]> {
+  await ensureSupplementsCatalog(userId);
+  const rows = await prisma.customSupplement.findMany({
+    where: { userId },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+  });
+  return rows.map(serializeCustomSupplement);
+}
+
+export async function listCustomSupplements(): Promise<CustomSupplementPayload[]> {
+  const user = await requireUser();
+  return listCustomSupplementsForUser(user.id);
+}
+
+export async function createCustomSupplement(input: {
+  name: string;
+  defaultDose?: string;
+  amountKind?: string;
+}): Promise<CustomSupplementPayload> {
+  const user = await requireUser();
+  await ensureSupplementsCatalog(user.id);
+  const parsed = parseSupplementCatalogInput(input);
+  const existing = await prisma.customSupplement.findMany({
+    where: { userId: user.id },
+    select: { name: true, sortOrder: true },
+  });
+  if (existing.some((item) => nameKey(item.name) === nameKey(parsed.name))) {
+    throw new Error("A supplement with that name already exists.");
+  }
+  const sortOrder =
+    existing.reduce((max, item) => Math.max(max, item.sortOrder), -1) + 1;
+  try {
+    const row = await prisma.customSupplement.create({
+      data: {
+        userId: user.id,
+        name: parsed.name,
+        nameKey: nameKey(parsed.name),
+        defaultDose: parsed.defaultDose,
+        amountKind: parsed.amountKind,
+        sortOrder,
+      },
+    });
+    revalidateApp();
+    return serializeCustomSupplement(row);
+  } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      throw new Error("A supplement with that name already exists.");
+    }
+    throw error;
+  }
+}
+
+export async function updateCustomSupplement(input: {
+  id: string;
+  name: string;
+  defaultDose?: string;
+  amountKind?: string;
+}): Promise<CustomSupplementPayload> {
+  const user = await requireUser();
+  const parsed = parseSupplementCatalogInput(input);
+  const existing = await prisma.customSupplement.findFirst({
+    where: { id: input.id, userId: user.id },
+    select: { id: true, name: true },
+  });
+  if (!existing) throw new Error("Supplement not found.");
+
+  const others = await prisma.customSupplement.findMany({
+    where: { userId: user.id, id: { not: input.id } },
+    select: { name: true },
+  });
+  if (others.some((item) => nameKey(item.name) === nameKey(parsed.name))) {
+    throw new Error("A supplement with that name already exists.");
+  }
+
+  try {
+    const row = await prisma.customSupplement.update({
+      where: { id: existing.id },
+      data: {
+        name: parsed.name,
+        nameKey: nameKey(parsed.name),
+        defaultDose: parsed.defaultDose,
+        amountKind: parsed.amountKind,
+      },
+    });
+    if (existing.name !== parsed.name) {
+      await prisma.supplementIntake.updateMany({
+        where: { userId: user.id, name: existing.name },
+        data: { name: parsed.name },
+      });
+    }
+    revalidateApp();
+    return serializeCustomSupplement(row);
+  } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      throw new Error("A supplement with that name already exists.");
+    }
+    throw error;
+  }
+}
+
+export async function deleteCustomSupplement(id: string): Promise<void> {
+  const user = await requireUser();
+  const result = await prisma.customSupplement.deleteMany({
+    where: { id, userId: user.id },
+  });
+  if (result.count === 0) throw new Error("Supplement not found.");
+  revalidateApp();
+}
+
+export async function moveCustomSupplement(
+  id: string,
+  direction: "up" | "down",
+): Promise<CustomSupplementPayload[]> {
+  const user = await requireUser();
+  const rows = await prisma.customSupplement.findMany({
+    where: { userId: user.id },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+  });
+  const index = rows.findIndex((item) => item.id === id);
+  if (index < 0) throw new Error("Supplement not found.");
+  const swapWith = direction === "up" ? index - 1 : index + 1;
+  if (swapWith < 0 || swapWith >= rows.length) {
+    return rows.map(serializeCustomSupplement);
+  }
+
+  const current = rows[index];
+  const other = rows[swapWith];
+  await prisma.$transaction([
+    prisma.customSupplement.update({
+      where: { id: current.id },
+      data: { sortOrder: other.sortOrder },
+    }),
+    prisma.customSupplement.update({
+      where: { id: other.id },
+      data: { sortOrder: current.sortOrder },
+    }),
+  ]);
+  revalidateApp();
+  return listCustomSupplementsForUser(user.id);
 }

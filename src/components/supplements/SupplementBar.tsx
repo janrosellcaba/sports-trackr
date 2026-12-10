@@ -6,22 +6,32 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { DateField } from "@/components/ui/DayPicker";
 import {
   COFFEE_SIZES,
-  SUPPLEMENTS,
   amountFromDose,
+  definitionFromCatalog,
+  isSupplementId,
+  matchSupplementDefinition,
   type SupplementDefinition,
-  supplementFromName,
 } from "@/lib/supplements";
 import { CARD_CLS, GHOST_BTN, INPUT_CLS, LABEL_CLS, PRIMARY_BTN, SECONDARY_BTN, TAP_ROW, chipClass } from "@/lib/ui";
-import type { SupplementPayload } from "@/types/trackr";
+import type { CustomSupplementPayload, SupplementPayload } from "@/types/trackr";
+
+const CUSTOM_KIND: SupplementDefinition = {
+  id: "custom",
+  name: "Custom",
+  amountKind: "text",
+  placeholder: "dose / note",
+};
 
 export function SupplementBar({
   date,
   intakes,
+  catalog = [],
   lockDate = true,
   onChange,
 }: {
   date: string;
   intakes: SupplementPayload[];
+  catalog?: CustomSupplementPayload[];
   lockDate?: boolean;
   onChange: (intakes: SupplementPayload[]) => void;
 }) {
@@ -30,7 +40,12 @@ export function SupplementBar({
   const [, startTransition] = useTransition();
   const [creating, setCreating] = useState<SupplementDefinition | null>(null);
   const [editing, setEditing] = useState<SupplementPayload | null>(null);
-  const editingKind = editing ? supplementFromName(editing.name) : null;
+  const editingKind = editing
+    ? matchSupplementDefinition(editing.name, catalog) ?? {
+        ...CUSTOM_KIND,
+        name: editing.name,
+      }
+    : null;
 
   function handleUndo(id: string) {
     setError(null);
@@ -55,19 +70,31 @@ export function SupplementBar({
     <section className={`${CARD_CLS} space-y-3 p-4`}>
       <p className={LABEL_CLS}>Supplements</p>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        {SUPPLEMENTS.map((item) => (
+      {catalog.length === 0 ? (
+        <p className="text-sm text-muted">Add supplements in Settings.</p>
+      ) : (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {catalog.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              disabled={pendingId != null}
+              onClick={() => setCreating(definitionFromCatalog(item))}
+              className={SECONDARY_BTN}
+            >
+              {item.name}
+            </button>
+          ))}
           <button
-            key={item.id}
             type="button"
             disabled={pendingId != null}
-            onClick={() => setCreating(item)}
+            onClick={() => setCreating(CUSTOM_KIND)}
             className={SECONDARY_BTN}
           >
-            {item.name}
+            Custom
           </button>
-        ))}
-      </div>
+        </div>
+      )}
 
       {error ? (
         <p role="alert" className="text-sm font-medium text-danger">
@@ -78,26 +105,19 @@ export function SupplementBar({
       {intakes.length > 0 ? (
         <ul className="divide-y divide-line border-t border-line">
           {intakes.map((intake) => {
-            const kind = supplementFromName(intake.name);
             const label = `${intake.name}${intake.dose ? ` · ${intake.dose}` : ""}`;
             return (
               <li
                 key={intake.id}
                 className="flex items-center justify-between gap-3 py-2 text-sm"
               >
-                {kind ? (
-                  <button
-                    type="button"
-                    className={`min-w-0 flex-1 truncate text-left font-medium text-ink ${TAP_ROW}`}
-                    onClick={() => setEditing(intake)}
-                  >
-                    {label}
-                  </button>
-                ) : (
-                  <span className="min-w-0 flex-1 truncate font-medium text-ink">
-                    {label}
-                  </span>
-                )}
+                <button
+                  type="button"
+                  className={`min-w-0 flex-1 truncate text-left font-medium text-ink ${TAP_ROW}`}
+                  onClick={() => setEditing(intake)}
+                >
+                  {label}
+                </button>
                 <button
                   type="button"
                   disabled={pendingId != null}
@@ -157,24 +177,31 @@ export function SupplementFormSheet({
   onClose: () => void;
   onSave: (intake: SupplementPayload) => void;
 }) {
+  const isCustom = kind.id === "custom" || kind.name === "Custom";
   const [logDate, setLogDate] = useState(initial?.date ?? date);
   const [customName, setCustomName] = useState(
-    kind.id === "custom" ? (initial?.name ?? "") : "",
+    isCustom && initial ? initial.name : isCustom ? "" : kind.name,
   );
   const [amount, setAmount] = useState(
-    initial ? amountFromDose(kind.id, initial.dose) : "",
+    initial
+      ? amountFromDose(kind.amountKind, initial.dose)
+      : kind.placeholder && kind.amountKind !== "text"
+        ? kind.placeholder
+        : kind.amountKind === "text"
+          ? (kind.placeholder ?? "")
+          : "",
   );
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   return (
     <BottomSheet
-      title={initial ? `Edit ${kind.name}` : kind.name}
+      title={initial ? `Edit ${kind.name === "Custom" ? initial.name : kind.name}` : kind.name}
       onClose={onClose}
     >
       {!lockDate ? <DateField value={logDate} onChange={setLogDate} /> : null}
 
-      {kind.id === "custom" ? (
+      {isCustom ? (
         <label className="mb-4 block">
           <span className="mb-1 block text-sm font-semibold text-ink">Name</span>
           <input
@@ -259,12 +286,24 @@ export function SupplementFormSheet({
         onClick={() => {
           startTransition(async () => {
             try {
-              const payload = {
-                type: kind.id,
-                amount,
-                date: logDate,
-                customName: kind.id === "custom" ? customName : undefined,
-              };
+              const payload = isCustom
+                ? {
+                    type: "custom" as const,
+                    amount,
+                    date: logDate,
+                    customName,
+                  }
+                : isSupplementId(kind.id)
+                  ? {
+                      type: kind.id,
+                      amount,
+                      date: logDate,
+                    }
+                  : {
+                      catalogId: kind.id,
+                      amount,
+                      date: logDate,
+                    };
               const logged = initial
                 ? await updateSupplement({ id: initial.id, ...payload })
                 : await logSupplement(payload);

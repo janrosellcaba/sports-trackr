@@ -55,6 +55,10 @@ describe("SettingsView", () => {
     expect(screen.getByText("App")).toBeInTheDocument();
     expect(screen.getByText("Session")).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Language" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Supplements/ })).toHaveAttribute(
+      "href",
+      "/settings/supplements",
+    );
     expect(screen.getByRole("link", { name: /Support/ })).toHaveAttribute(
       "href",
       "/settings/support",

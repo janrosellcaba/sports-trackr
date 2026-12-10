@@ -55,7 +55,7 @@ runNode("add-dual-weights-column.mjs");
 runNode("add-body-weight-table.mjs");
 runNode("add-onboarding-columns.mjs");
 runNode("add-profile-columns.mjs");
-runNode("drop-custom-supplements.mjs");
+runNode("add-custom-supplements-table.mjs");
 runPrisma(["db", "push"]);
 // Housekeeping after the schema is in place.
 runNode("purge-sessions.mjs");

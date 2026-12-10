@@ -6,6 +6,7 @@ import { GymBar } from "@/components/gym/GymBar";
 vi.mock("@/app/actions/gym", () => ({
   upsertMuscleHit: vi.fn(),
   deleteMuscleHit: vi.fn(),
+  updateGymNotes: vi.fn(),
 }));
 
 describe("GymBar", () => {
@@ -56,6 +57,9 @@ describe("GymBar", () => {
     );
 
     expect(screen.getByRole("button", { name: /Back, last hit 4d ago/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "+ Add note" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "+ Add note" }));
+    expect(screen.getByPlaceholderText(/how it felt/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Back, last hit 4d ago/ }));
     expect(screen.getByRole("dialog", { name: "Back" })).toBeInTheDocument();
     expect(screen.getByText("4d · 3 Solid")).toBeInTheDocument();

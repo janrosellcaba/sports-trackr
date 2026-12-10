@@ -68,9 +68,10 @@ describe("parseSupplementIntakeInput", () => {
 
 describe("amountFromDose", () => {
   it("strips units so the form can re-edit a log", () => {
+    expect(amountFromDose("grams", "24g")).toBe("24");
+    expect(amountFromDose("ml", "250ml")).toBe("250");
+    expect(amountFromDose("size", "Large")).toBe("Large");
     expect(amountFromDose("protein", "24g")).toBe("24");
-    expect(amountFromDose("energy", "250ml")).toBe("250");
-    expect(amountFromDose("coffee", "Large")).toBe("Large");
   });
 });
 

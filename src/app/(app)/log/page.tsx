@@ -18,6 +18,7 @@ export default async function LogPage() {
       bodyWeights={state.bodyWeights}
       muscles={state.muscles}
       sportCatalog={state.sportCatalog}
+      supplementCatalog={state.supplementCatalog}
       locale={user.locale}
       profile={{
         heightCm: user.heightCm,

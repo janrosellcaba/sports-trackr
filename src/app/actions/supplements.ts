@@ -1,11 +1,16 @@
 "use server";
 
 import { requireUser } from "@/app/actions/auth";
+import { listCustomSupplementsForUser } from "@/app/actions/catalog";
 import { isDateKey } from "@/lib/calculations";
 import { getRequestToday } from "@/lib/request-today";
 import { prisma } from "@/lib/prisma";
 import { revalidateApp } from "@/lib/revalidate";
-import { parseSupplementIntakeInput } from "@/lib/supplements";
+import { ensureSupplementsCatalog } from "@/lib/seed-catalog";
+import {
+  isAmountKind,
+  parseSupplementIntakeInput,
+} from "@/lib/supplements";
 import {
   listSupplementsForDate,
   listSupplementsForUser,
@@ -13,19 +18,51 @@ import {
 } from "@/lib/db/activity";
 import type { SupplementPayload } from "@/types/trackr";
 
+async function resolveIntakeFields(input: {
+  catalogId?: string;
+  type?: string;
+  amount: string;
+  date: string;
+  customName?: string;
+  userId: string;
+}) {
+  if (input.catalogId) {
+    await ensureSupplementsCatalog(input.userId);
+    const row = await prisma.customSupplement.findFirst({
+      where: { id: input.catalogId, userId: input.userId },
+    });
+    if (!row) throw new Error("Supplement not found.");
+    return parseSupplementIntakeInput({
+      name: row.name,
+      amountKind: isAmountKind(row.amountKind) ? row.amountKind : "text",
+      amount: input.amount,
+      date: input.date,
+    });
+  }
+  return parseSupplementIntakeInput({
+    type: input.type ?? "custom",
+    amount: input.amount,
+    date: input.date,
+    customName: input.customName,
+  });
+}
+
 export async function logSupplement(input: {
-  type: string;
+  catalogId?: string;
+  type?: string;
   amount: string;
   date?: string;
   customName?: string;
 }): Promise<SupplementPayload> {
   const user = await requireUser();
   const date = input.date ?? (await getRequestToday());
-  const parsed = parseSupplementIntakeInput({
+  const parsed = await resolveIntakeFields({
+    catalogId: input.catalogId,
     type: input.type,
     amount: input.amount,
     date,
     customName: input.customName,
+    userId: user.id,
   });
 
   const intake = await prisma.supplementIntake.create({
@@ -59,18 +96,21 @@ export async function getSupplementsForDate(
 
 export async function updateSupplement(input: {
   id: string;
-  type: string;
+  catalogId?: string;
+  type?: string;
   amount: string;
   date?: string;
   customName?: string;
 }): Promise<SupplementPayload> {
   const user = await requireUser();
   const date = input.date ?? (await getRequestToday());
-  const parsed = parseSupplementIntakeInput({
+  const parsed = await resolveIntakeFields({
+    catalogId: input.catalogId,
     type: input.type,
     amount: input.amount,
     date,
     customName: input.customName,
+    userId: user.id,
   });
 
   const existing = await prisma.supplementIntake.findFirst({
@@ -95,4 +135,9 @@ export async function deleteSupplement(id: string): Promise<void> {
   });
   if (result.count === 0) throw new Error("Supplement entry not found.");
   revalidateApp();
+}
+
+export async function getSupplementCatalog() {
+  const user = await requireUser();
+  return listCustomSupplementsForUser(user.id);
 }

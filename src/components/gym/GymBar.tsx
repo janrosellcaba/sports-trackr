@@ -51,9 +51,12 @@ export function GymBar({
   const [editing, setEditing] = useState<MusclePayload | null>(null);
   const [notes, setNotes] = useState(session?.notes ?? "");
   const [seenNotes, setSeenNotes] = useState(session?.notes ?? "");
+  const [notesOpen, setNotesOpen] = useState(Boolean(session?.notes?.trim()));
   if ((session?.notes ?? "") !== seenNotes) {
-    setSeenNotes(session?.notes ?? "");
-    setNotes(session?.notes ?? "");
+    const nextNotes = session?.notes ?? "";
+    setSeenNotes(nextNotes);
+    setNotes(nextNotes);
+    if (nextNotes.trim()) setNotesOpen(true);
   }
   const [, startTransition] = useTransition();
   const hits = session?.hits ?? [];
@@ -162,38 +165,52 @@ export function GymBar({
         </ul>
       ) : null}
 
-      <label className="block space-y-1 border-t border-line pt-3">
-        <span className={LABEL_CLS}>Session notes</span>
-        <textarea
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          rows={2}
-          maxLength={500}
-          placeholder="Optional — how it felt, cues, etc."
-          className={INPUT_CLS}
-        />
-        <button
-          type="button"
-          disabled={pendingId === "notes" || notes.trim() === (session?.notes ?? "").trim()}
-          className={`${GHOST_BTN} w-full`}
-          onClick={() => {
-            setError(null);
-            setPendingId("notes");
-            startTransition(async () => {
-              try {
-                const next = await updateGymNotes({ date, notes });
-                onChange(next);
-              } catch (err) {
-                setError(err instanceof Error ? err.message : "Could not save notes.");
-              } finally {
-                setPendingId(null);
-              }
-            });
-          }}
-        >
-          {pendingId === "notes" ? "Saving…" : "Save notes"}
-        </button>
-      </label>
+      {notesOpen || notes.trim() ? (
+        <label className="block space-y-1 border-t border-line pt-3">
+          <span className={LABEL_CLS}>Session notes</span>
+          <textarea
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            rows={2}
+            maxLength={500}
+            placeholder="Optional — how it felt, cues, etc."
+            className={INPUT_CLS}
+            autoFocus={notesOpen && !session?.notes?.trim()}
+          />
+          <button
+            type="button"
+            disabled={pendingId === "notes" || notes.trim() === (session?.notes ?? "").trim()}
+            className={`${GHOST_BTN} w-full`}
+            onClick={() => {
+              setError(null);
+              setPendingId("notes");
+              startTransition(async () => {
+                try {
+                  const next = await updateGymNotes({ date, notes });
+                  onChange(next);
+                  if (!notes.trim()) setNotesOpen(false);
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : "Could not save notes.");
+                } finally {
+                  setPendingId(null);
+                }
+              });
+            }}
+          >
+            {pendingId === "notes" ? "Saving…" : "Save notes"}
+          </button>
+        </label>
+      ) : (
+        <div className="border-t border-line pt-2">
+          <button
+            type="button"
+            onClick={() => setNotesOpen(true)}
+            className="min-h-9 px-1 text-left text-xs font-semibold text-muted transition-colors duration-150 hover:text-brand-text"
+          >
+            + Add note
+          </button>
+        </div>
+      )}
 
       {editing ? (
         <IntensitySheet

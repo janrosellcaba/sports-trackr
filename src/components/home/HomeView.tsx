@@ -21,6 +21,7 @@ import type { WeekDayCell } from "@/lib/analytics";
 import type {
   BodyWeightPayload,
   CustomExercisePayload,
+  CustomSupplementPayload,
   GymSessionPayload,
   MusclePayload,
   MuscleRecoveryPayload,
@@ -40,6 +41,7 @@ export function HomeView({
   muscles,
   customExercises,
   sportCatalog,
+  supplementCatalog,
   shape,
   week,
   locale = "en",
@@ -54,6 +56,7 @@ export function HomeView({
   muscles: MusclePayload[];
   customExercises: CustomExercisePayload[];
   sportCatalog: SportCatalogPayload[];
+  supplementCatalog: CustomSupplementPayload[];
   shape: { score: number; weekChange: number | null } | null;
   week: WeekDayCell[];
   locale?: string;
@@ -151,6 +154,7 @@ export function HomeView({
         <SupplementBar
           date={date}
           intakes={daySupplements}
+          catalog={supplementCatalog}
           onChange={(intakes) => {
             setDaySupplements(intakes);
             router.refresh();

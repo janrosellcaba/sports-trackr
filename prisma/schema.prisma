@@ -30,10 +30,12 @@ model User {
   sports            SportSession[]
   supplements       SupplementIntake[]
   bodyWeights       BodyWeight[]
-  sportsSeeded      Boolean             @default(false)
-  muscles           Muscle[]
-  customExercises   CustomExercise[]
-  sportCatalog      Sport[]
+  sportsSeeded        Boolean             @default(false)
+  supplementsSeeded   Boolean             @default(false)
+  muscles             Muscle[]
+  customExercises     CustomExercise[]
+  customSupplements   CustomSupplement[]
+  sportCatalog        Sport[]
 }
 
 model Session {
@@ -98,6 +100,21 @@ model SupplementIntake {
   createdAt DateTime @default(now())
 
   @@index([userId, date])
+}
+
+model CustomSupplement {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  nameKey     String
+  defaultDose String   @default("")
+  amountKind  String   @default("text")
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, nameKey])
+  @@index([userId])
 }
 
 model BodyWeight {

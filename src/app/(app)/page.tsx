@@ -27,6 +27,7 @@ export default async function HomePage({
       muscles={state.muscles}
       customExercises={state.customExercises}
       sportCatalog={state.sportCatalog}
+      supplementCatalog={state.supplementCatalog}
       shape={state.shape}
       week={state.week}
       locale={user.locale}

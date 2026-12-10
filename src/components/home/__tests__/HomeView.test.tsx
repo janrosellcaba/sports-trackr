@@ -47,6 +47,7 @@ describe("HomeView", () => {
             sortOrder: 0,
           },
         ]}
+        supplementCatalog={[]}
         shape={{ score: 42, weekChange: 3 }}
         week={[
           { date: "2026-10-19", kind: "rest" },

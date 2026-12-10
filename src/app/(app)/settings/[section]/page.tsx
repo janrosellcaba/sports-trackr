@@ -10,6 +10,7 @@ const TITLES: Record<Exclude<SettingsSection, "menu">, string> = {
   muscles: "Muscles",
   sports: "Sports",
   exercises: "Exercises",
+  supplements: "Supplements",
   profile: "Profile",
   appearance: "Appearance",
   data: "Data",
@@ -47,6 +48,7 @@ export default async function SettingsSectionPage({
       muscles={catalog.muscles}
       customExercises={catalog.customExercises}
       sportCatalog={catalog.sportCatalog}
+      supplementCatalog={catalog.supplementCatalog}
       sessions={sessions}
     />
   );

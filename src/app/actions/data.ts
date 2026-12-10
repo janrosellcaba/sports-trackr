@@ -3,10 +3,15 @@
 import { requireUser } from "@/app/actions/auth";
 import {
   listCustomExercisesForUser,
+  listCustomSupplementsForUser,
   listMusclesForUser,
 } from "@/app/actions/catalog";
 import { loadHomeGlance } from "@/lib/db/home-glance";
-import { ensureSportsCatalog, seedUserCatalog } from "@/lib/seed-catalog";
+import {
+  ensureSportsCatalog,
+  ensureSupplementsCatalog,
+  seedUserCatalog,
+} from "@/lib/seed-catalog";
 import { addDaysISO, isDateKey } from "@/lib/calculations";
 import {
   LOG_INITIAL_LOOKBACK_DAYS,
@@ -38,6 +43,7 @@ import type { WeekDayCell } from "@/lib/analytics";
 import type {
   BodyWeightPayload,
   CustomExercisePayload,
+  CustomSupplementPayload,
   GymSessionPayload,
   MusclePayload,
   MuscleRecoveryPayload,
@@ -57,6 +63,7 @@ export type HomeDayState = {
   muscles: MusclePayload[];
   customExercises: CustomExercisePayload[];
   sportCatalog: SportCatalogPayload[];
+  supplementCatalog: CustomSupplementPayload[];
   shape: { score: number; weekChange: number | null } | null;
   week: WeekDayCell[];
 };
@@ -73,12 +80,14 @@ export type LogState = {
   bodyWeights: BodyWeightPayload[];
   muscles: MusclePayload[];
   sportCatalog: SportCatalogPayload[];
+  supplementCatalog: CustomSupplementPayload[];
 };
 
 export type CatalogState = {
   muscles: MusclePayload[];
   customExercises: CustomExercisePayload[];
   sportCatalog: SportCatalogPayload[];
+  supplementCatalog: CustomSupplementPayload[];
 };
 
 export async function getHomeDayState(
@@ -87,6 +96,7 @@ export async function getHomeDayState(
   const user = await requireUser();
   await seedUserCatalog(user.id);
   await ensureSportsCatalog(user.id);
+  await ensureSupplementsCatalog(user.id);
   const today = await getRequestToday();
   const date = resolveRequestedDate(dateParam, today);
   const [
@@ -98,6 +108,7 @@ export async function getHomeDayState(
     muscles,
     customExercises,
     sportCatalog,
+    supplementCatalog,
     glance,
   ] = await Promise.all([
     findGymSessionByDate(user.id, date),
@@ -108,6 +119,7 @@ export async function getHomeDayState(
     listMusclesForUser(user.id),
     listCustomExercisesForUser(user.id),
     listSportCatalog(user.id),
+    listCustomSupplementsForUser(user.id),
     loadHomeGlance(user.id, date, today),
   ]);
 
@@ -125,6 +137,7 @@ export async function getHomeDayState(
     muscles,
     customExercises,
     sportCatalog,
+    supplementCatalog,
     shape: glance.shape,
     week: glance.week,
   };
@@ -152,19 +165,29 @@ export async function getLogState(): Promise<LogState> {
   const user = await requireUser();
   await seedUserCatalog(user.id);
   await ensureSportsCatalog(user.id);
+  await ensureSupplementsCatalog(user.id);
   const today = await getRequestToday();
   const since = addDaysISO(today, -LOG_INITIAL_LOOKBACK_DAYS);
   const range = { since, until: today };
-  const [gymRows, sportsRows, supplementRows, weightRows, muscles, sportCatalog, hasOlder] =
-    await Promise.all([
-      listGymSessionsForUser(user.id, range),
-      listSportsForUser(user.id, range),
-      listSupplementsForUser(user.id, range),
-      listBodyWeightsForUser(user.id, range),
-      listMusclesForUser(user.id),
-      listSportCatalog(user.id),
-      logRangeHasOlder(user.id, since),
-    ]);
+  const [
+    gymRows,
+    sportsRows,
+    supplementRows,
+    weightRows,
+    muscles,
+    sportCatalog,
+    supplementCatalog,
+    hasOlder,
+  ] = await Promise.all([
+    listGymSessionsForUser(user.id, range),
+    listSportsForUser(user.id, range),
+    listSupplementsForUser(user.id, range),
+    listBodyWeightsForUser(user.id, range),
+    listMusclesForUser(user.id),
+    listSportCatalog(user.id),
+    listCustomSupplementsForUser(user.id),
+    logRangeHasOlder(user.id, since),
+  ]);
   return {
     today,
     since,
@@ -175,6 +198,7 @@ export async function getLogState(): Promise<LogState> {
     bodyWeights: weightRows.map(serializeBodyWeight),
     muscles,
     sportCatalog,
+    supplementCatalog,
   };
 }
 
@@ -185,16 +209,25 @@ export async function getLogStateOlder(before: string): Promise<LogState> {
   const until = addDaysISO(before, -1);
   const since = addDaysISO(until, -LOG_OLDER_CHUNK_DAYS);
   const range = { since, until };
-  const [gymRows, sportsRows, supplementRows, weightRows, muscles, sportCatalog, hasOlder] =
-    await Promise.all([
-      listGymSessionsForUser(user.id, range),
-      listSportsForUser(user.id, range),
-      listSupplementsForUser(user.id, range),
-      listBodyWeightsForUser(user.id, range),
-      listMusclesForUser(user.id),
-      listSportCatalog(user.id),
-      logRangeHasOlder(user.id, since),
-    ]);
+  const [
+    gymRows,
+    sportsRows,
+    supplementRows,
+    weightRows,
+    muscles,
+    sportCatalog,
+    supplementCatalog,
+    hasOlder,
+  ] = await Promise.all([
+    listGymSessionsForUser(user.id, range),
+    listSportsForUser(user.id, range),
+    listSupplementsForUser(user.id, range),
+    listBodyWeightsForUser(user.id, range),
+    listMusclesForUser(user.id),
+    listSportCatalog(user.id),
+    listCustomSupplementsForUser(user.id),
+    logRangeHasOlder(user.id, since),
+  ]);
   const today = await getRequestToday();
   return {
     today,
@@ -206,6 +239,7 @@ export async function getLogStateOlder(before: string): Promise<LogState> {
     bodyWeights: weightRows.map(serializeBodyWeight),
     muscles,
     sportCatalog,
+    supplementCatalog,
   };
 }
 
@@ -213,10 +247,13 @@ export async function getCatalogState(): Promise<CatalogState> {
   const user = await requireUser();
   await seedUserCatalog(user.id);
   await ensureSportsCatalog(user.id);
-  const [muscles, customExercises, sportCatalog] = await Promise.all([
-    listMusclesForUser(user.id),
-    listCustomExercisesForUser(user.id),
-    listSportCatalog(user.id),
-  ]);
-  return { muscles, customExercises, sportCatalog };
+  await ensureSupplementsCatalog(user.id);
+  const [muscles, customExercises, sportCatalog, supplementCatalog] =
+    await Promise.all([
+      listMusclesForUser(user.id),
+      listCustomExercisesForUser(user.id),
+      listSportCatalog(user.id),
+      listCustomSupplementsForUser(user.id),
+    ]);
+  return { muscles, customExercises, sportCatalog, supplementCatalog };
 }

@@ -3,6 +3,7 @@ import { LOCALES, parseAppLocale } from "@/lib/locale";
 import { nameKey } from "@/lib/names";
 import { prisma } from "@/lib/prisma";
 import { SPORTS, encodeSportFields } from "@/lib/sports";
+import { DEFAULT_SUPPLEMENT_SEEDS } from "@/lib/supplements";
 import {
   STARTER_EXERCISE_KEYS,
   STARTER_MUSCLE_KEYS,
@@ -73,6 +74,37 @@ export async function ensureSportsCatalog(userId: string): Promise<void> {
   await prisma.user.update({
     where: { id: userId },
     data: { sportsSeeded: true },
+  });
+}
+
+export async function ensureSupplementsCatalog(userId: string): Promise<void> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { supplementsSeeded: true },
+  });
+  if (!user || user.supplementsSeeded) return;
+
+  const existing = await prisma.customSupplement.findMany({
+    where: { userId },
+    select: { nameKey: true },
+  });
+  const keys = new Set(existing.map((item) => item.nameKey));
+  const missing = DEFAULT_SUPPLEMENT_SEEDS.filter((item) => !keys.has(item.key));
+  if (missing.length > 0) {
+    await prisma.customSupplement.createMany({
+      data: missing.map((item) => ({
+        userId,
+        name: item.name,
+        nameKey: item.key,
+        defaultDose: item.defaultDose,
+        amountKind: item.amountKind,
+        sortOrder: DEFAULT_SUPPLEMENT_SEEDS.findIndex((seed) => seed.key === item.key),
+      })),
+    });
+  }
+  await prisma.user.update({
+    where: { id: userId },
+    data: { supplementsSeeded: true },
   });
 }
 

@@ -22,7 +22,7 @@ import {
   sportLabel,
   type SportDefinition,
 } from "@/lib/sports";
-import { supplementFromName } from "@/lib/supplements";
+import { matchSupplementDefinition } from "@/lib/supplements";
 import { useUnits } from "@/components/units/UnitsProvider";
 import { copyText } from "@/lib/clipboard";
 import { buildTrainerLog, type TrainerLogRange } from "@/lib/trainer-log";
@@ -47,6 +47,7 @@ import {
 } from "@/lib/ui";
 import type {
   BodyWeightPayload,
+  CustomSupplementPayload,
   GymSessionPayload,
   MusclePayload,
   SportCatalogPayload,
@@ -80,6 +81,7 @@ export function LogView({
   bodyWeights,
   muscles,
   sportCatalog = [],
+  supplementCatalog = [],
   locale = "en",
   profile = EMPTY_PROFILE,
 }: {
@@ -92,6 +94,7 @@ export function LogView({
   bodyWeights: BodyWeightPayload[];
   muscles: MusclePayload[];
   sportCatalog?: SportCatalogPayload[];
+  supplementCatalog?: CustomSupplementPayload[];
   locale?: string;
   profile?: Profile;
 }) {
@@ -193,7 +196,12 @@ export function LogView({
 
   const editingSportDef = editingSport ? resolveSport(editingSport.type, catalog) : null;
   const editingSupplementKind = editingSupplement
-    ? supplementFromName(editingSupplement.name)
+    ? matchSupplementDefinition(editingSupplement.name, supplementCatalog) ?? {
+        id: "custom",
+        name: editingSupplement.name,
+        amountKind: "text" as const,
+        placeholder: "dose / note",
+      }
     : null;
 
   function refresh() {
@@ -487,29 +495,21 @@ export function LogView({
                                     key={intake.id}
                                     className="flex items-center justify-between gap-2 px-3 py-2.5"
                                   >
-                                    {supplementFromName(intake.name) ? (
+                                    <button
+                                      type="button"
+                                      className="min-w-0 flex-1 truncate text-left text-sm font-bold text-ink"
+                                      onClick={() => setEditingSupplement(intake)}
+                                    >
+                                      {intake.name} · {intake.dose}
+                                    </button>
+                                    <span className="flex shrink-0 gap-1">
                                       <button
                                         type="button"
-                                        className="min-w-0 flex-1 truncate text-left text-sm font-bold text-ink"
+                                        className={GHOST_BTN}
                                         onClick={() => setEditingSupplement(intake)}
                                       >
-                                        {intake.name} · {intake.dose}
+                                        Edit
                                       </button>
-                                    ) : (
-                                      <p className="min-w-0 truncate text-sm font-bold text-ink">
-                                        {intake.name} · {intake.dose}
-                                      </p>
-                                    )}
-                                    <span className="flex shrink-0 gap-1">
-                                      {supplementFromName(intake.name) ? (
-                                        <button
-                                          type="button"
-                                          className={GHOST_BTN}
-                                          onClick={() => setEditingSupplement(intake)}
-                                        >
-                                          Edit
-                                        </button>
-                                      ) : null}
                                       <button
                                         type="button"
                                         disabled={pendingId != null}
