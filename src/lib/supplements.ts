@@ -54,11 +54,8 @@ export const DEFAULT_SUPPLEMENT_SEEDS = [
   },
 ] as const;
 
-/** @deprecated Prefer DEFAULT_SUPPLEMENT_SEEDS / catalog rows. Kept for intake type ids. */
-export const SUPPLEMENT_IDS = [
-  ...DEFAULT_SUPPLEMENT_SEEDS.map((item) => item.key),
-  "custom",
-] as const;
+/** Built-in type ids still accepted by intake parsing for older clients/tests. */
+export const SUPPLEMENT_IDS = DEFAULT_SUPPLEMENT_SEEDS.map((item) => item.key);
 export type SupplementId = (typeof SUPPLEMENT_IDS)[number];
 
 export type SupplementDefinition = {
@@ -68,20 +65,14 @@ export type SupplementDefinition = {
   placeholder?: string;
 };
 
-export const SUPPLEMENTS: SupplementDefinition[] = [
-  ...DEFAULT_SUPPLEMENT_SEEDS.map((item) => ({
+export const SUPPLEMENTS: SupplementDefinition[] = DEFAULT_SUPPLEMENT_SEEDS.map(
+  (item) => ({
     id: item.key,
     name: item.name,
     amountKind: item.amountKind,
     placeholder: item.defaultDose,
-  })),
-  {
-    id: "custom",
-    name: "Custom",
-    amountKind: "text",
-    placeholder: "dose / note",
-  },
-];
+  }),
+);
 
 export function isAmountKind(value: unknown): value is AmountKind {
   return (
@@ -103,7 +94,6 @@ export function supplementDefinition(id: string): SupplementDefinition | null {
 
 export function supplementFromName(name: string): SupplementDefinition | null {
   const key = name.trim().toLowerCase();
-  if (key === "custom") return null;
   return SUPPLEMENTS.find((item) => item.name.toLowerCase() === key) ?? null;
 }
 
@@ -244,7 +234,6 @@ export function parseSupplementIntakeInput(input: {
   amountKind?: string;
   amount: string;
   date: string;
-  customName?: string;
 }): ParsedSupplementIntake {
   if (!isDateKey(input.date)) throw new Error("Invalid date.");
 
@@ -258,12 +247,6 @@ export function parseSupplementIntakeInput(input: {
     if (!definition) throw new Error("Pick a supplement.");
     amountKind = definition.amountKind;
     name = definition.name;
-    if (definition.id === "custom") {
-      const custom = (input.customName ?? "").trim();
-      if (custom.length < 2) throw new Error("Name your custom supplement.");
-      if (custom.length > 40) throw new Error("Name must be 40 characters or fewer.");
-      name = custom;
-    }
   }
 
   if (!name) throw new Error("Pick a supplement.");

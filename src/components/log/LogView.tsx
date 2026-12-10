@@ -197,7 +197,7 @@ export function LogView({
   const editingSportDef = editingSport ? resolveSport(editingSport.type, catalog) : null;
   const editingSupplementKind = editingSupplement
     ? matchSupplementDefinition(editingSupplement.name, supplementCatalog) ?? {
-        id: "custom",
+        id: "",
         name: editingSupplement.name,
         amountKind: "text" as const,
         placeholder: "dose / note",

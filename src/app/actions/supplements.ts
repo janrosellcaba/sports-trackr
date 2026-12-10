@@ -21,9 +21,10 @@ import type { SupplementPayload } from "@/types/trackr";
 async function resolveIntakeFields(input: {
   catalogId?: string;
   type?: string;
+  name?: string;
+  amountKind?: string;
   amount: string;
   date: string;
-  customName?: string;
   userId: string;
 }) {
   if (input.catalogId) {
@@ -40,28 +41,31 @@ async function resolveIntakeFields(input: {
     });
   }
   return parseSupplementIntakeInput({
-    type: input.type ?? "custom",
+    type: input.type,
+    name: input.name,
+    amountKind: input.amountKind,
     amount: input.amount,
     date: input.date,
-    customName: input.customName,
   });
 }
 
 export async function logSupplement(input: {
   catalogId?: string;
   type?: string;
+  name?: string;
+  amountKind?: string;
   amount: string;
   date?: string;
-  customName?: string;
 }): Promise<SupplementPayload> {
   const user = await requireUser();
   const date = input.date ?? (await getRequestToday());
   const parsed = await resolveIntakeFields({
     catalogId: input.catalogId,
     type: input.type,
+    name: input.name,
+    amountKind: input.amountKind,
     amount: input.amount,
     date,
-    customName: input.customName,
     userId: user.id,
   });
 
@@ -98,18 +102,20 @@ export async function updateSupplement(input: {
   id: string;
   catalogId?: string;
   type?: string;
+  name?: string;
+  amountKind?: string;
   amount: string;
   date?: string;
-  customName?: string;
 }): Promise<SupplementPayload> {
   const user = await requireUser();
   const date = input.date ?? (await getRequestToday());
   const parsed = await resolveIntakeFields({
     catalogId: input.catalogId,
     type: input.type,
+    name: input.name,
+    amountKind: input.amountKind,
     amount: input.amount,
     date,
-    customName: input.customName,
     userId: user.id,
   });
 

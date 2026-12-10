@@ -15,13 +15,6 @@ import {
 import { CARD_CLS, GHOST_BTN, INPUT_CLS, LABEL_CLS, PRIMARY_BTN, SECONDARY_BTN, TAP_ROW, chipClass } from "@/lib/ui";
 import type { CustomSupplementPayload, SupplementPayload } from "@/types/trackr";
 
-const CUSTOM_KIND: SupplementDefinition = {
-  id: "custom",
-  name: "Custom",
-  amountKind: "text",
-  placeholder: "dose / note",
-};
-
 export function SupplementBar({
   date,
   intakes,
@@ -42,8 +35,10 @@ export function SupplementBar({
   const [editing, setEditing] = useState<SupplementPayload | null>(null);
   const editingKind = editing
     ? matchSupplementDefinition(editing.name, catalog) ?? {
-        ...CUSTOM_KIND,
+        id: "",
         name: editing.name,
+        amountKind: "text" as const,
+        placeholder: "dose / note",
       }
     : null;
 
@@ -85,14 +80,6 @@ export function SupplementBar({
               {item.name}
             </button>
           ))}
-          <button
-            type="button"
-            disabled={pendingId != null}
-            onClick={() => setCreating(CUSTOM_KIND)}
-            className={SECONDARY_BTN}
-          >
-            Custom
-          </button>
         </div>
       )}
 
@@ -177,11 +164,7 @@ export function SupplementFormSheet({
   onClose: () => void;
   onSave: (intake: SupplementPayload) => void;
 }) {
-  const isCustom = kind.id === "custom" || kind.name === "Custom";
   const [logDate, setLogDate] = useState(initial?.date ?? date);
-  const [customName, setCustomName] = useState(
-    isCustom && initial ? initial.name : isCustom ? "" : kind.name,
-  );
   const [amount, setAmount] = useState(
     initial
       ? amountFromDose(kind.amountKind, initial.dose)
@@ -195,23 +178,8 @@ export function SupplementFormSheet({
   const [pending, startTransition] = useTransition();
 
   return (
-    <BottomSheet
-      title={initial ? `Edit ${kind.name === "Custom" ? initial.name : kind.name}` : kind.name}
-      onClose={onClose}
-    >
+    <BottomSheet title={initial ? `Edit ${kind.name}` : kind.name} onClose={onClose}>
       {!lockDate ? <DateField value={logDate} onChange={setLogDate} /> : null}
-
-      {isCustom ? (
-        <label className="mb-4 block">
-          <span className="mb-1 block text-sm font-semibold text-ink">Name</span>
-          <input
-            value={customName}
-            onChange={(event) => setCustomName(event.target.value)}
-            placeholder="Magnesium"
-            className={INPUT_CLS}
-          />
-        </label>
-      ) : null}
 
       {kind.amountKind === "grams" ? (
         <label className="mb-4 block">
@@ -286,24 +254,17 @@ export function SupplementFormSheet({
         onClick={() => {
           startTransition(async () => {
             try {
-              const payload = isCustom
-                ? {
-                    type: "custom" as const,
-                    amount,
-                    date: logDate,
-                    customName,
-                  }
-                : isSupplementId(kind.id)
-                  ? {
-                      type: kind.id,
-                      amount,
-                      date: logDate,
-                    }
-                  : {
-                      catalogId: kind.id,
-                      amount,
-                      date: logDate,
-                    };
+              const payload =
+                kind.id && !isSupplementId(kind.id)
+                  ? { catalogId: kind.id, amount, date: logDate }
+                  : isSupplementId(kind.id)
+                    ? { type: kind.id, amount, date: logDate }
+                    : {
+                        name: kind.name,
+                        amountKind: kind.amountKind,
+                        amount,
+                        date: logDate,
+                      };
               const logged = initial
                 ? await updateSupplement({ id: initial.id, ...payload })
                 : await logSupplement(payload);
